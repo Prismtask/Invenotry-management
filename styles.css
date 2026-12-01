@@ -1,7 +1,8 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: Blueprint (deal 1/3, seed web-based-inventory-management-8a64·c1ca3ad2·2026-12-01·r0) · sheet: whiteprint
- * nav: one-line bar, locked logo left, search right · signature: the floor-plan register, both spaces at one shared scale, plus the rotatable 3D room cutaways · states: full, empty (no search match) · blueprint: whiteprint, dimension strings, mono measurements
+ * nav: one-line bar, locked logo left, search right · signature: the floor-plan register at one shared scale, and the rotatable 3D room cutaways with doors, the garage bay and the store cabinet · states: full, empty (no search match) · blueprint: whiteprint, dimension strings, mono measurements
  * axes: mid/geometric-sans/neutral · posture: drenched · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E5 S4 R5 V4 · weakest: S, two options could belong to any tool; the rooms are drawn as dimensioned plans at one shared scale so the choices are the spaces themselves */
+/* Hallmark · dismissed 41 · the whiteprint :root override resolves paper-2 and paper-3 to L 94% and 89.5%, so the plan and wall surfaces are light; the wall panels carry no text */
 @import url("./tokens.css");
 @import url("./base.css");
 
@@ -110,10 +111,11 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 /* The plan, drawn at the shared metre scale; width and length come from the room data, the classes are the no-script fallback */
 .plan { position: relative; width: calc(var(--metre) * var(--plan-w, 6)); height: calc(var(--metre) * var(--plan-h, 6)); }
 .plan--warehouse { --plan-w: 6; --plan-h: 6; }
-.plan--training { --plan-w: 2; --plan-h: 8; }
+.plan--training { --plan-w: 2.7; --plan-h: 8; }
 
 .plan__room {
   display: block;
+  position: relative;
   width: 100%;
   height: 100%;
   outline: var(--rule-heavy) solid var(--color-ink);
@@ -124,6 +126,13 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
     linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
   background-size: var(--metre) var(--metre);
 }
+
+/* Plan overlay drawn in metre units: walls with openings, door swings, garage line, cabinet */
+.plan__svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plan__svg line, .plan__svg path, .plan__svg rect { vector-effect: non-scaling-stroke; fill: none; stroke-linecap: square; }
+.plan__wall { stroke: var(--color-ink); stroke-width: 2px; }
+.plan__door, .plan__cab { stroke: var(--color-ink-2); stroke-width: 1px; }
+.plan__room--built { outline-color: transparent; }
 
 .plan__dim { position: absolute; color: var(--color-ink-2); }
 .plan__dim--top { top: calc(-1 * var(--space-md)); left: 0; right: 0; height: 1px; background: var(--color-ink-2); }
@@ -202,7 +211,32 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 .face--left { width: calc(var(--rl, 6) * var(--pv)); height: calc(var(--rh, 4) * var(--pv)); transform: translate(-50%, -50%) rotateY(90deg) translateZ(calc(var(--rw, 6) * var(--pv) / -2)); }
 .face--right { width: calc(var(--rl, 6) * var(--pv)); height: calc(var(--rh, 4) * var(--pv)); transform: translate(-50%, -50%) rotateY(-90deg) translateZ(calc(var(--rw, 6) * var(--pv) / -2)); }
 
+/* A wall with an opening is rebuilt from panels: piers, a header and the door itself */
+.face--split { background: transparent; border: 0; }
+.wall-panel { position: absolute; background: var(--color-paper-3); border: 1px solid var(--color-ink); backface-visibility: hidden; }
+.wall-panel--door { background: var(--color-paper-2); }
+.wall-panel--garage { background-color: var(--color-paper-2); background-image: repeating-linear-gradient(180deg, transparent 0 7px, var(--color-rule-2) 7px 8px); }
+
+/* The store cabinet: a solid box against the wall, compartments labelled on its front */
+.cab-face { position: absolute; backface-visibility: hidden; background: var(--color-paper-2); border: 1px solid var(--color-ink); }
+.cab-face--front { display: grid; }
+.cab-cell { display: grid; place-items: center; border-left: 1px solid var(--color-rule-2); border-top: 1px solid var(--color-rule-2); font: 500 0.6875rem/1 var(--font-outlier); color: var(--color-ink); backface-visibility: hidden; }
+.cab-cell--start { border-left: 0; }
+.cab-cell--top { border-top: 0; }
+
+/* Table beside the cabinet: drawer fronts on the pedestal, an ink leg */
+.drawer-face { background-image: linear-gradient(var(--color-rule-2), var(--color-rule-2)); background-size: 100% 1px; background-position: 0 50%; background-repeat: no-repeat; }
+.cab-face--leg { background: var(--color-ink); border: 0; }
+
 .viewer__help { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); font: 500 var(--text-sm)/1.3 var(--font-body); color: var(--color-ink-2); }
+
+.viewer__controls { display: inline-flex; gap: var(--space-2xs); }
+.zbtn { position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--color-rule); background: var(--color-paper); color: var(--color-ink); font: 500 var(--text-md)/1 var(--font-body); cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.zbtn::before { content: ""; position: absolute; inset: -6px; }
+.zbtn:hover { background: var(--color-paper-2); }
+.zbtn:active { background: var(--color-paper-3); }
+.zbtn:disabled { opacity: 0.55; cursor: not-allowed; }
+.zbtn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 .spec { margin: 0; display: grid; }
 .spec > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: var(--space-md); padding-block: var(--space-sm); border-top: 1px solid var(--color-rule); }
@@ -237,5 +271,5 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .room, .brand, .search input, .search__clear, .textbtn, .topbar__link { transition: background-color 1ms linear, border-color 1ms linear, color 1ms linear; }
+  .room, .brand, .search input, .search__clear, .textbtn, .topbar__link, .zbtn { transition: background-color 1ms linear, border-color 1ms linear, color 1ms linear; }
 }
