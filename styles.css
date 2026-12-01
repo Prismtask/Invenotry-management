@@ -1,5 +1,5 @@
 /* Hallmark · shape: app screen · genre: modern-minimal · theme: Blueprint (deal 1/3, seed web-based-inventory-management-8a64·c1ca3ad2·2026-12-01·r0) · sheet: whiteprint
- * nav: one-line bar, locked logo left, search right · signature: the floor-plan register, both spaces at one shared scale · states: full, empty (no search match) · blueprint: whiteprint, dimension strings, mono measurements
+ * nav: one-line bar, locked logo left, search right · signature: the floor-plan register, both spaces at one shared scale, plus the rotatable 3D room cutaways · states: full, empty (no search match) · blueprint: whiteprint, dimension strings, mono measurements
  * axes: mid/geometric-sans/neutral · posture: drenched · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E5 S4 R5 V4 · weakest: S, two options could belong to any tool; the rooms are drawn as dimensioned plans at one shared scale so the choices are the spaces themselves */
 @import url("./tokens.css");
@@ -187,7 +187,22 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 .room-page .dims { font: 500 var(--text-sm)/1 var(--font-outlier); color: var(--color-ink-2); }
 
 .room-lay { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 18rem); gap: var(--gap-columns); align-items: end; margin-bottom: var(--space-xl); }
-.board--room { min-height: 0; place-items: end start; padding-block: 0; padding-inline-start: var(--space-3xl); }
+
+/* 3D room cutaway: walls face inward, so the browser's backface culling hides the near walls and keeps the far ones as you rotate */
+.viewer { margin: 0; display: grid; gap: var(--space-md); --pv: 30px; }
+.viewer__stage { position: relative; display: grid; place-items: center; min-height: 360px; perspective: 1000px; perspective-origin: 50% 42%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; outline: 2px solid transparent; outline-offset: var(--space-xs); }
+.viewer__stage:focus-visible { outline-color: var(--color-focus); }
+.viewer__stage:active { cursor: grabbing; }
+.viewer__box { position: relative; width: calc(var(--rw, 6) * var(--pv)); height: calc(var(--rh, 4) * var(--pv)); transform-style: preserve-3d; transform: rotateX(-24deg) rotateY(-35deg); }
+
+.face { position: absolute; left: 50%; top: 50%; border: var(--rule-heavy) solid var(--color-ink); background: var(--color-paper-3); backface-visibility: hidden; }
+.face--floor { width: calc(var(--rw, 6) * var(--pv)); height: calc(var(--rl, 6) * var(--pv)); background-color: var(--color-paper); background-image: linear-gradient(var(--color-grid) 1px, transparent 1px), linear-gradient(90deg, var(--color-grid) 1px, transparent 1px); background-size: var(--pv) var(--pv); transform: translate(-50%, -50%) rotateX(90deg) translateZ(calc(var(--rh, 4) * var(--pv) / -2)); }
+.face--back { width: calc(var(--rw, 6) * var(--pv)); height: calc(var(--rh, 4) * var(--pv)); transform: translate(-50%, -50%) translateZ(calc(var(--rl, 6) * var(--pv) / -2)); }
+.face--front { width: calc(var(--rw, 6) * var(--pv)); height: calc(var(--rh, 4) * var(--pv)); transform: translate(-50%, -50%) rotateY(180deg) translateZ(calc(var(--rl, 6) * var(--pv) / -2)); }
+.face--left { width: calc(var(--rl, 6) * var(--pv)); height: calc(var(--rh, 4) * var(--pv)); transform: translate(-50%, -50%) rotateY(90deg) translateZ(calc(var(--rw, 6) * var(--pv) / -2)); }
+.face--right { width: calc(var(--rl, 6) * var(--pv)); height: calc(var(--rh, 4) * var(--pv)); transform: translate(-50%, -50%) rotateY(-90deg) translateZ(calc(var(--rw, 6) * var(--pv) / -2)); }
+
+.viewer__help { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); font: 500 var(--text-sm)/1.3 var(--font-body); color: var(--color-ink-2); }
 
 .spec { margin: 0; display: grid; }
 .spec > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: var(--space-md); padding-block: var(--space-sm); border-top: 1px solid var(--color-rule); }
@@ -216,7 +231,7 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
   .room { padding: var(--space-md); }
   .room h2 { font-size: var(--text-xl); }
   .board { min-height: 240px; padding-inline-start: var(--space-lg); }
-  .board--room { padding-inline-start: var(--space-2xl); }
+  .viewer__stage { min-height: 280px; }
   .empty { padding: var(--space-lg); }
   .empty-panel { padding: var(--space-lg); }
 }

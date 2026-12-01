@@ -27,12 +27,20 @@
       <span class="dims num" data-size>6 × 6 × 4.2&nbsp;m</span>
     </div>
     <div class="room-lay">
-      <figure class="board board--room" aria-hidden="true">
-        <div class="plan plan--warehouse">
-          <span class="plan__dim plan__dim--top"><span class="dim__value num">6&nbsp;m</span></span>
-          <span class="plan__dim plan__dim--side"><span class="dim__value num">6&nbsp;m</span></span>
-          <span class="plan__room"></span>
+      <figure class="viewer" data-viewer>
+        <div class="viewer__stage" tabindex="0" aria-roledescription="3D room view" aria-label="3D room view. Rotate with the arrow keys, or drag.">
+          <div class="viewer__box" aria-hidden="true">
+            <span class="face face--floor"></span>
+            <span class="face face--back"></span>
+            <span class="face face--front"></span>
+            <span class="face face--left"></span>
+            <span class="face face--right"></span>
+          </div>
         </div>
+        <figcaption class="viewer__help">
+          <span>Drag to rotate; arrow keys when the view is focused.</span>
+          <button class="textbtn" type="button" data-reset>Reset view</button>
+        </figcaption>
       </figure>
       <dl class="spec" data-spec>
         <div><dt>Floor width</dt><dd class="num" data-spec-w>6&nbsp;m</dd></div>

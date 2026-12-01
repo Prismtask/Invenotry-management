@@ -4,14 +4,77 @@
   // One place for the room data, in metres: floor width, floor length, ceiling height.
   // The markup carries matching fallback text for when scripts are off.
   var ROOMS = {
-    warehouse: { w: 6, l: 6, h: 4.2 },
-    training: { w: 2, l: 8, h: 3.5 }
+    warehouse: { name: 'warehouse', w: 6, l: 6, h: 4.2 },
+    training: { name: 'training room', w: 2, l: 8, h: 3.5 }
   };
 
   var NBSP = '\u00A0';
 
   function formatSize(room) {
     return room.w + ' × ' + room.l + ' × ' + room.h + NBSP + 'm';
+  }
+
+  // 3D room cutaway: the box rotates, the browser culls the walls facing away from the viewer.
+  function setupViewer(viewer, room) {
+    var box = viewer.querySelector('.viewer__box');
+    var stage = viewer.querySelector('.viewer__stage');
+    var reset = viewer.querySelector('[data-reset]');
+    var yaw = -35;
+    var pitch = -24;
+    var dragging = false;
+    var lastX = 0;
+    var lastY = 0;
+
+    box.style.setProperty('--rw', room.w);
+    box.style.setProperty('--rl', room.l);
+    box.style.setProperty('--rh', room.h);
+
+    stage.setAttribute('aria-label', '3D view of the ' + room.name + ': floor ' + room.w + ' by ' + room.l + ' metres, ceiling height ' + room.h + ' metres. Drag, or use the arrow keys, to rotate.');
+
+    function render() {
+      box.style.transform = 'rotateX(' + pitch + 'deg) rotateY(' + yaw + 'deg)';
+    }
+
+    stage.addEventListener('pointerdown', function (e) {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (stage.setPointerCapture) { stage.setPointerCapture(e.pointerId); }
+    });
+
+    stage.addEventListener('pointermove', function (e) {
+      if (!dragging) { return; }
+      yaw += (e.clientX - lastX) * 0.4;
+      pitch = Math.max(-80, Math.min(-4, pitch - (e.clientY - lastY) * 0.3));
+      lastX = e.clientX;
+      lastY = e.clientY;
+      render();
+    });
+
+    function stop() { dragging = false; }
+    stage.addEventListener('pointerup', stop);
+    stage.addEventListener('pointercancel', stop);
+
+    stage.addEventListener('keydown', function (e) {
+      var step = 12;
+      if (e.key === 'ArrowLeft') { yaw -= step; }
+      else if (e.key === 'ArrowRight') { yaw += step; }
+      else if (e.key === 'ArrowUp') { pitch = Math.min(-4, pitch + step); }
+      else if (e.key === 'ArrowDown') { pitch = Math.max(-80, pitch - step); }
+      else { return; }
+      e.preventDefault();
+      render();
+    });
+
+    if (reset) {
+      reset.addEventListener('click', function () {
+        yaw = -35;
+        pitch = -24;
+        render();
+      });
+    }
+
+    render();
   }
 
   document.querySelectorAll('[data-room]').forEach(function (el) {
@@ -37,6 +100,9 @@
       spec.querySelector('[data-spec-l]').textContent = room.l + NBSP + 'm';
       spec.querySelector('[data-spec-h]').textContent = room.h + NBSP + 'm';
     }
+
+    var viewer = el.querySelector('[data-viewer]');
+    if (viewer) { setupViewer(viewer, room); }
   });
 
   // Search filters the spaces on the register page.
