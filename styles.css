@@ -21,7 +21,7 @@
   --color-accent-ink: oklch(97.5% 0.006 240);
   --color-focus: oklch(46% 0.17 258);
   /* the drawing scale: one metre */
-  --metre: 48px;
+  --metre: 40px;
 }
 
 /* Blueprint display voice: drafted capitals */
@@ -105,12 +105,12 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 .room h2 { font-size: var(--text-2xl); max-width: none; }
 .room__dims { font: 500 var(--text-sm)/1 var(--font-outlier); color: var(--color-ink-2); white-space: nowrap; }
 
-.board { margin: 0; display: grid; place-items: end center; min-height: 340px; padding-inline-start: var(--space-xl); padding-block-end: var(--space-lg); }
+.board { margin: 0; display: grid; place-items: end center; min-height: 380px; padding-inline-start: var(--space-xl); padding-block-end: var(--space-lg); }
 
-/* The plan, drawn at the shared metre scale; both plans stand on one baseline */
-.plan { position: relative; }
-.plan--warehouse { width: calc(var(--metre) * 6); height: calc(var(--metre) * 6); }
-.plan--training { width: calc(var(--metre) * 8); height: calc(var(--metre) * 2); }
+/* The plan, drawn at the shared metre scale; width and length come from the room data, the classes are the no-script fallback */
+.plan { position: relative; width: calc(var(--metre) * var(--plan-w, 6)); height: calc(var(--metre) * var(--plan-h, 6)); }
+.plan--warehouse { --plan-w: 6; --plan-h: 6; }
+.plan--training { --plan-w: 2; --plan-h: 8; }
 
 .plan__room {
   display: block;
@@ -126,7 +126,7 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 }
 
 .plan__dim { position: absolute; color: var(--color-ink-2); }
-.plan__dim--top { top: calc(-1 * var(--space-lg)); left: 0; right: 0; height: 1px; background: var(--color-ink-2); }
+.plan__dim--top { top: calc(-1 * var(--space-md)); left: 0; right: 0; height: 1px; background: var(--color-ink-2); }
 .plan__dim--top::before, .plan__dim--top::after { content: ""; position: absolute; top: calc(var(--tick) / -2 + 0.5px); width: 1px; height: var(--tick); background: var(--color-ink-2); transform: rotate(45deg); }
 .plan__dim--top::before { left: 0; }
 .plan__dim--top::after { right: 0; }
@@ -185,7 +185,15 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 /* Room pages (placeholders) */
 .room-page .page-head { gap: var(--space-sm); }
 .room-page .dims { font: 500 var(--text-sm)/1 var(--font-outlier); color: var(--color-ink-2); }
-.board--room { min-height: 0; place-items: end start; padding-block: var(--space-xl); padding-inline-start: var(--space-3xl); }
+
+.room-lay { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 18rem); gap: var(--gap-columns); align-items: end; margin-bottom: var(--space-xl); }
+.board--room { min-height: 0; place-items: end start; padding-block: 0; padding-inline-start: var(--space-3xl); }
+
+.spec { margin: 0; display: grid; }
+.spec > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: var(--space-md); padding-block: var(--space-sm); border-top: 1px solid var(--color-rule); }
+.spec > div:last-child { border-bottom: 1px solid var(--color-rule); }
+.spec dt { font: 500 var(--text-sm)/1.3 var(--font-body); color: var(--color-ink-2); }
+.spec dd { margin: 0; font: 500 var(--text-sm)/1.3 var(--font-outlier); color: var(--color-ink); }
 .empty-panel { max-width: 40rem; display: grid; gap: var(--space-md); justify-items: start; border: 1px solid var(--color-rule); padding: var(--space-xl); }
 .empty-panel p { color: var(--color-ink-2); }
 .topbar__link { font: 500 var(--text-sm)/1.3 var(--font-body); color: var(--color-ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.16em; transition: color var(--dur-micro) var(--ease-out); }
@@ -198,6 +206,7 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 
 @media (max-width: 60rem) {
   .search { width: min(16rem, 100%); }
+  .room-lay { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 40rem) {

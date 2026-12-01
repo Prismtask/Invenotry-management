@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Warehouse, DKIM House Inventory</title>
-  <meta name="description" content="Warehouse stock register at DKIM House Inventory, floor plan 6 by 6 metres.">
+  <meta name="description" content="Warehouse stock register at DKIM House Inventory, floor 6 by 6 metres, ceiling 4.2 metres.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -20,18 +21,25 @@
     </div>
   </header>
 
-  <main class="container room-page" id="main">
+  <main class="container room-page" id="main" data-room="warehouse">
     <div class="page-head">
       <h1>Warehouse</h1>
-      <span class="dims num">6 × 6 m</span>
+      <span class="dims num" data-size>6 × 6 × 4.2&nbsp;m</span>
     </div>
-    <figure class="board board--room" aria-hidden="true">
-      <div class="plan plan--warehouse">
-        <span class="plan__dim plan__dim--top"><span class="dim__value num">6 m</span></span>
-        <span class="plan__dim plan__dim--side"><span class="dim__value num">6 m</span></span>
-        <span class="plan__room"></span>
-      </div>
-    </figure>
+    <div class="room-lay">
+      <figure class="board board--room" aria-hidden="true">
+        <div class="plan plan--warehouse">
+          <span class="plan__dim plan__dim--top"><span class="dim__value num">6&nbsp;m</span></span>
+          <span class="plan__dim plan__dim--side"><span class="dim__value num">6&nbsp;m</span></span>
+          <span class="plan__room"></span>
+        </div>
+      </figure>
+      <dl class="spec" data-spec>
+        <div><dt>Floor width</dt><dd class="num" data-spec-w>6&nbsp;m</dd></div>
+        <div><dt>Floor length</dt><dd class="num" data-spec-l>6&nbsp;m</dd></div>
+        <div><dt>Ceiling height</dt><dd class="num" data-spec-h>4.2&nbsp;m</dd></div>
+      </dl>
+    </div>
     <div class="empty-panel">
       <p><strong>No stock recorded yet.</strong> Shelving for this space comes next.</p>
       <a class="textbtn" href="index.html">Back to all spaces</a>
