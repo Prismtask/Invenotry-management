@@ -1,0 +1,21 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "blueprint",
+  "axes": "mid/geometric-sans/neutral",
+  "hero": "none (app screen)",
+  "nav": "one-line bar, locked logo left, search right, hairline under",
+  "footer": "none (app shell)",
+  "imagery": "none; rooms are dimension strings and metre grids",
+  "photos": [],
+  "entry": "web-based-inventory-management-8a64+c1ca3ad2",
+  "fingerprint": "app:register-two-plans",
+  "sections": "top bar, welcome head, register (warehouse 6x6m, training room 2x8m at 1m=48px), 1m scale legend",
+  "signature": "floor-plan register at one shared metre scale",
+  "waived": [],
+  "prompt": "web based inventory management, first page welcome to DKIM House Inventory, search in header, logo top left, warehouse 6x6m and training room 2x8m drawn to scale, white grey blue non-pastel",
+  "date": "2026-12-01",
+  "mode": "build"
+ }
+]
