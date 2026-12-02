@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Training room, DKIM House Inventory</title>
-  <meta name="description" content="Training room stock register at DKIM House Inventory, floor 2.7 by 8 metres, ceiling 3.5 metres.">
+  <meta name="description" content="Training room stock register at DKIM House Inventory, floor 2.04 by 9.6 metres, ceiling 3.5 metres.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
@@ -17,14 +17,26 @@
       <a class="brand" href="index.html" aria-label="DKIM House Inventory home">
         <img src="dki_logo.png" width="46" height="40" alt="">
       </a>
-      <a class="topbar__link" href="index.html">All spaces</a>
+      <div class="search" role="search">
+        <label class="visually-hidden" for="search-q">Search inventory</label>
+        <svg class="search__icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="7" cy="7" r="4.25"/>
+          <path d="m10.2 10.2 3.3 3.3"/>
+        </svg>
+        <input id="search-q" type="search" name="q" autocomplete="off" spellcheck="false" placeholder="Item or project">
+        <button class="search__clear" id="search-clear" type="button" aria-label="Clear search" hidden>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M2 2l8 8M10 2l-8 8"/>
+          </svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <main class="container room-page" id="main" data-room="training">
     <div class="page-head">
       <h1>Training room</h1>
-      <span class="dims num" data-size>2.7 × 8 × 3.5&nbsp;m</span>
+      <span class="dims num" data-size>2.04 × 9.6 × 3.5&nbsp;m</span>
     </div>
     <div class="room-lay">
       <figure class="viewer" data-viewer>
@@ -47,15 +59,68 @@
         </figcaption>
       </figure>
       <dl class="spec" data-spec>
-        <div><dt>Floor width</dt><dd class="num" data-spec-w>2.7&nbsp;m</dd></div>
-        <div><dt>Floor length</dt><dd class="num" data-spec-l>8&nbsp;m</dd></div>
+        <div><dt>Floor width</dt><dd class="num" data-spec-w>2.04&nbsp;m</dd></div>
+        <div><dt>Floor length</dt><dd class="num" data-spec-l>9.6&nbsp;m</dd></div>
         <div><dt>Ceiling height</dt><dd class="num" data-spec-h>3.5&nbsp;m</dd></div>
       </dl>
     </div>
-    <div class="empty-panel">
-      <p><strong>No stock recorded yet.</strong> Shelving for this space comes next.</p>
-      <a class="textbtn" href="index.html">Back to all spaces</a>
-    </div>
+    <section class="stock">
+      <h2>Stock register</h2>
+      <details class="add">
+        <summary>Add item</summary>
+        <form class="add__form" novalidate>
+          <div class="add__grid">
+            <div class="field">
+              <label for="add-name">Item name</label>
+              <input id="add-name" type="text" autocomplete="off" required>
+            </div>
+            <div class="field">
+              <label for="add-qty">Quantity</label>
+              <input id="add-qty" type="number" inputmode="numeric" min="1" step="1" required>
+            </div>
+            <div class="field">
+              <label for="add-authorizer">Authorizer</label>
+              <input id="add-authorizer" type="text" autocomplete="name" required>
+            </div>
+            <div class="field">
+              <label for="add-location">Location</label>
+              <select id="add-location" required></select>
+            </div>
+            <div class="field">
+              <label for="add-is-project">Project stock</label>
+              <input id="add-is-project" class="field__box" type="checkbox">
+            </div>
+            <div class="field">
+              <label for="add-project">Project number</label>
+              <input id="add-project" type="text" placeholder="PRJ-000" disabled>
+            </div>
+          </div>
+          <div class="add__foot">
+            <button class="add__submit" type="submit">Add item</button>
+            <p class="add__help" role="status">Saved in this browser only; not shared yet.</p>
+          </div>
+        </form>
+      </details>
+      <table class="stock__table">
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col" class="num">Qty</th>
+            <th scope="col">Authorizer</th>
+            <th scope="col">Project</th>
+            <th scope="col">Location</th>
+          </tr>
+        </thead>
+        <tbody data-stock-body></tbody>
+      </table>
+      <p class="stock__none" data-stock-none hidden>No item matches “<span data-stock-q></span>”.</p>
+      <div class="empty-panel" data-stock-empty hidden>
+        <p><strong>No stock recorded yet.</strong> Items added to this space will appear here.</p>
+        <a class="textbtn" href="index.html">Back to all spaces</a>
+      </div>
+    </section>
+
+    <p class="visually-hidden" id="result-status" role="status" aria-live="polite"></p>
   </main>
 </body>
 </html>

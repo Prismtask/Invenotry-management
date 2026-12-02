@@ -6,27 +6,60 @@
   // The markup carries matching fallback text for when scripts are off.
   var ROOMS = {
     warehouse: {
-      name: 'warehouse', w: 6, l: 6, h: 4.2,
+      name: 'warehouse', w: 6.07, l: 14.16, h: 4.2,
       view: { yaw: -35, pitch: -24 },
       openings: [
-        { side: 'north', from: 0.5, to: 5.5, h: 3.8, type: 'garage' },
+        { side: 'north', from: 0.535, to: 5.535, h: 3.8, type: 'garage' },
         { side: 'south', from: 4.8, to: 5.7, h: 2.1, type: 'door' }
       ],
       cabinet: null
     },
     training: {
-      name: 'training room', w: 2.7, l: 8, h: 3.5,
+      name: 'training room', w: 2.04, l: 9.6, h: 3.5,
       view: { yaw: 35, pitch: -24 },
       openings: [
-        { side: 'west', from: 6.8, to: 7.7, h: 2.1, type: 'door' }
+        { side: 'west', from: 8.4, to: 9.3, h: 2.1, type: 'door' }
       ],
-      cabinet: { side: 'east', depth: 0.5, from: 2.1, to: 7.7, h: 3.5, sections: 6, levels: [{ key: 'A', name: 'upper', h: 2.2 }, { key: 'B', name: 'lower', h: 1.3 }], shelves: 'upper 3 (top largest), lower 2' },
-      table: { side: 'east', depth: 0.6, from: 0.15, to: 2.0, h: 0.78, drawer: { from: 0.15, to: 1.0, h: 0.65 } }
+      cabinet: { side: 'east', depth: 0.5, from: 3.7, to: 9.3, h: 3.5, sections: 6, levels: [{ key: 'A', name: 'upper', h: 2.2 }, { key: 'B', name: 'lower', h: 1.3 }], shelves: 'upper 3 (top largest), lower 2' },
+      table: { side: 'east', depth: 0.6, from: 1.55, to: 3.4, h: 0.78, drawer: { from: 1.55, to: 2.4, h: 0.65 } }
     }
   };
 
   var NBSP = '\u00A0';
   var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  // Stock register, one record per product line. `project` holds the project number or null.
+  // `zone` places the line for the 3D locator: a cabinet door, the table, or a floor spot in metres.
+  var ITEMS = [
+    { id: 'w1', room: 'warehouse', name: 'Camping kits', qty: 24, authorizer: 'Siti', project: null, zone: { type: 'floor', x: 1.5, z: 1.2 } },
+    { id: 'w2', room: 'warehouse', name: 'Tent frames', qty: 8, authorizer: 'Siti', project: 'PRJ-104', zone: { type: 'floor', x: 2.9, z: 1.9 } },
+    { id: 'w3', room: 'warehouse', name: 'Safety helmets', qty: 60, authorizer: 'Daniel', project: null, zone: { type: 'floor', x: 4.3, z: 3.2 } },
+    { id: 'w4', room: 'warehouse', name: 'First aid boxes', qty: 12, authorizer: 'Aina', project: null, zone: { type: 'floor', x: 4.6, z: 4.9 } },
+    { id: 'w5', room: 'warehouse', name: 'Standing banners', qty: 6, authorizer: 'Daniel', project: 'PRJ-097', zone: { type: 'floor', x: 1.3, z: 4.4 } },
+    { id: 't1', room: 'training', name: 'VXOW speaker sets', qty: 6, authorizer: 'Aina', project: null, zone: { type: 'cabinet', level: 'A', bay: 1 } },
+    { id: 't2', room: 'training', name: 'Canon ink cartridges', qty: 18, authorizer: 'Daniel', project: 'PRJ-112', zone: { type: 'cabinet', level: 'B', bay: 1 } },
+    { id: 't3', room: 'training', name: 'Network cables', qty: 40, authorizer: 'Siti', project: null, zone: { type: 'cabinet', level: 'A', bay: 4 } },
+    { id: 't4', room: 'training', name: 'A4 paper reams', qty: 25, authorizer: 'Aina', project: 'PRJ-112', zone: { type: 'cabinet', level: 'B', bay: 5 } },
+    { id: 't5', room: 'training', name: 'Records files', qty: 14, authorizer: 'Daniel', project: null, zone: { type: 'table' } },
+    { id: 't6', room: 'training', name: 'Masking tape', qty: 9, authorizer: 'Siti', project: null, zone: { type: 'cabinet', level: 'B', bay: 3 } },
+    { id: 't7', room: 'training', name: 'Tripod stands', qty: 4, authorizer: 'Aina', project: 'PRJ-097', zone: { type: 'cabinet', level: 'A', bay: 2 } }
+  ];
+
+  // Items added in the browser persist here; they are local to this device until a backend exists.
+  var STORED_KEY = 'dkim-inventory-items-v1';
+  try {
+    var storedItems = JSON.parse(localStorage.getItem(STORED_KEY) || '[]');
+    if (Array.isArray(storedItems)) { ITEMS = ITEMS.concat(storedItems); }
+  } catch (e) { /* storage unavailable; keep the seed data */ }
+
+  function storeItem(item) {
+    try {
+      var list = JSON.parse(localStorage.getItem(STORED_KEY) || '[]');
+      if (!Array.isArray(list)) { list = []; }
+      list.push(item);
+      localStorage.setItem(STORED_KEY, JSON.stringify(list));
+    } catch (e) { /* storage unavailable; the item stays for this session */ }
+  }
 
   function round1(n) {
     return Math.round(n * 10) / 10;
@@ -206,7 +239,7 @@
   }
 
   // The store cabinet: floor to ceiling, 6 bays of 2 doors, the upper level taller, labels on the front.
-  function buildCabinet3d(box, room) {
+  function buildCabinet3d(box, room, items) {
     var c = room.cabinet;
     var g = geometry(box, room);
     var faceY = g.y(c.h / 2);
@@ -233,15 +266,45 @@
         cell.className = 'cab-cell';
         if (index % c.sections === 0) { cell.classList.add('cab-cell--start'); }
         if (index < c.sections) { cell.classList.add('cab-cell--top'); }
+        cell.setAttribute('data-cell', level.key + i);
         cell.textContent = level.key + i;
         front.appendChild(cell);
         index += 1;
       }
     });
+
+    // Stock quantities shown on their door.
+    applyCabinetStock(front, items);
+  }
+
+  // Paint (or repaint) the quantity badges and locator ids on the cabinet doors.
+  function applyCabinetStock(front, items) {
+    front.querySelectorAll('.cab-badge').forEach(function (badge) { badge.remove(); });
+    front.querySelectorAll('[data-cell]').forEach(function (cell) {
+      cell.removeAttribute('data-item-ids');
+      cell.classList.remove('is-active');
+    });
+    var totals = {};
+    var ids = {};
+    (items || []).forEach(function (item) {
+      if (item.zone.type !== 'cabinet') { return; }
+      var key = item.zone.level + item.zone.bay;
+      totals[key] = (totals[key] || 0) + item.qty;
+      ids[key] = (ids[key] || '') + item.id + ',';
+    });
+    Object.keys(totals).forEach(function (key) {
+      var cell = front.querySelector('[data-cell="' + key + '"]');
+      if (!cell) { return; }
+      cell.setAttribute('data-item-ids', ids[key]);
+      var badge = document.createElement('span');
+      badge.className = 'cab-badge';
+      badge.textContent = totals[key];
+      cell.appendChild(badge);
+    });
   }
 
   // The work table beside the cabinet: a thin top, a drawer pedestal at the far-left end, one leg.
-  function buildTable3d(box, room) {
+  function buildTable3d(box, room, items) {
     var t = room.table;
     var g = geometry(box, room);
     var midX = room.w - t.depth / 2;
@@ -255,15 +318,219 @@
     var d = t.drawer;
     var dLenPx = (d.to - d.from) * g.pv;
     var dY = g.y(d.h / 2);
-    g.face('cab-face--front drawer-face', dLenPx, d.h * g.pv, g.x(room.w - t.depth), dY, g.z((d.from + d.to) / 2), 'rotateY(-90deg)');
+    var drawer = g.face('cab-face--front drawer-face', dLenPx, d.h * g.pv, g.x(room.w - t.depth), dY, g.z((d.from + d.to) / 2), 'rotateY(-90deg)');
     g.face('cab-face--side', depthPx, d.h * g.pv, g.x(midX), dY, g.z(d.to), '');
 
     var legH = t.h - top;
     g.face('cab-face--leg', top * g.pv, legH * g.pv, g.x(room.w - t.depth), g.y(legH / 2), g.z(t.to - top / 2), 'rotateY(-90deg)');
+
+    // Stock on the table, shown on the drawer front.
+    applyTableStock(drawer, items);
+  }
+
+  function applyTableStock(drawer, items) {
+    drawer.querySelectorAll('.cab-badge').forEach(function (badge) { badge.remove(); });
+    drawer.removeAttribute('data-item-ids');
+    drawer.classList.remove('is-active');
+    var tableItems = (items || []).filter(function (i) { return i.zone.type === 'table'; });
+    if (!tableItems.length) { return; }
+    drawer.setAttribute('data-item-ids', tableItems.map(function (i) { return i.id; }).join(',') + ',');
+    var badge = document.createElement('span');
+    badge.className = 'cab-badge';
+    badge.textContent = tableItems.reduce(function (sum, i) { return sum + i.qty; }, 0);
+    drawer.appendChild(badge);
+  }
+
+  // Floor spots in the warehouse: painted markers with their register code.
+  function buildFloorMarkers(box, room, items) {
+    var floors = (items || []).filter(function (i) { return i.zone.type === 'floor'; });
+    if (!floors.length) { return; }
+    var g = geometry(box, room);
+    floors.forEach(function (item) {
+      var mark = g.face('floor-mark', 0.9 * g.pv, 0.5 * g.pv, g.x(item.zone.x), g.y(0.04), g.z(item.zone.z), 'rotateX(90deg)');
+      mark.textContent = item.locLabel;
+      mark.setAttribute('data-item-ids', item.id);
+    });
+  }
+
+  // Repaint every stock locator in the 3D view after the register changes.
+  function syncLocators(box, room, items) {
+    box.querySelectorAll('.floor-mark').forEach(function (mark) { mark.remove(); });
+    buildFloorMarkers(box, room, items);
+    var front = box.querySelector('.cab-face--front');
+    if (front) { applyCabinetStock(front, items); }
+    var drawer = box.querySelector('.drawer-face');
+    if (drawer) { applyTableStock(drawer, items); }
+  }
+
+  // Stock register table; the location button highlights that line's spot in the 3D view.
+  function buildStock(stock, items) {
+    var body = stock.querySelector('[data-stock-body]');
+    var table = stock.querySelector('.stock__table');
+    var empty = stock.querySelector('[data-stock-empty]');
+    var box = stock.closest('[data-room]').querySelector('.viewer__box');
+    if (!body) { return; }
+    body.textContent = '';
+
+    if (!items.length) {
+      if (table) { table.hidden = true; }
+      if (empty) { empty.hidden = false; }
+      return;
+    }
+    if (empty) { empty.hidden = true; }
+    if (table) { table.hidden = false; }
+
+    items.forEach(function (item) {
+      var tr = document.createElement('tr');
+
+      function cell(text, cls) {
+        var td = document.createElement('td');
+        if (cls) { td.className = cls; }
+        td.textContent = text;
+        tr.appendChild(td);
+        return td;
+      }
+
+      cell(item.name);
+      cell(String(item.qty), 'num');
+      cell(item.authorizer);
+      cell(item.project || 'None', 'stock__proj');
+
+      var locCell = cell('');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'textbtn stock__loc';
+      btn.textContent = item.locLabel;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('aria-label', 'Show ' + item.name + ' on the model');
+      btn.addEventListener('click', function () {
+        if (!box) { return; }
+        var wasPressed = btn.getAttribute('aria-pressed') === 'true';
+        box.querySelectorAll('[data-item-ids]').forEach(function (mark) {
+          mark.classList.remove('is-active');
+        });
+        stock.querySelectorAll('.stock__loc').forEach(function (other) {
+          other.setAttribute('aria-pressed', 'false');
+        });
+        if (wasPressed) { return; }
+        box.querySelectorAll('[data-item-ids]').forEach(function (mark) {
+          if ((mark.getAttribute('data-item-ids') || '').split(',').indexOf(item.id) !== -1) {
+            mark.classList.add('is-active');
+          }
+        });
+        btn.setAttribute('aria-pressed', 'true');
+      });
+      locCell.appendChild(btn);
+
+      body.appendChild(tr);
+    });
+  }
+
+  // Add-item form: updates the register, the 3D locators and this browser's stored list.
+  function setupAddForm(el, room, roomItems) {
+    var form = el.querySelector('.add__form');
+    if (!form) { return; }
+
+    var nameInput = form.querySelector('#add-name');
+    var qtyInput = form.querySelector('#add-qty');
+    var authorizerInput = form.querySelector('#add-authorizer');
+    var locationSelect = form.querySelector('#add-location');
+    var projectBox = form.querySelector('#add-is-project');
+    var projectNoInput = form.querySelector('#add-project');
+    var help = form.querySelector('.add__help');
+    var box = el.querySelector('.viewer__box');
+
+    if (room.cabinet) {
+      room.cabinet.levels.forEach(function (level) {
+        for (var i = 1; i <= room.cabinet.sections; i += 1) {
+          var option = document.createElement('option');
+          option.value = level.key + i;
+          option.textContent = level.key + i + ' (' + level.name + ')';
+          locationSelect.appendChild(option);
+        }
+      });
+      if (room.table) {
+        var tableOption = document.createElement('option');
+        tableOption.value = 'Table';
+        tableOption.textContent = 'Table';
+        locationSelect.appendChild(tableOption);
+      }
+    } else {
+      var floorOption = document.createElement('option');
+      floorOption.value = 'floor';
+      floorOption.textContent = 'Floor spot (placed automatically)';
+      locationSelect.appendChild(floorOption);
+    }
+
+    projectBox.addEventListener('change', function () {
+      projectNoInput.disabled = !projectBox.checked;
+      if (!projectBox.checked) { projectNoInput.value = ''; }
+    });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      var name = nameInput.value.trim();
+      var qty = parseInt(qtyInput.value, 10);
+      var authorizer = authorizerInput.value.trim();
+      var isProject = projectBox.checked;
+      var projectNo = projectNoInput.value.trim();
+
+      if (!name) { help.textContent = 'Write the item name.'; nameInput.focus(); return; }
+      if (!(qty >= 1)) { help.textContent = 'Quantity has to be 1 or more.'; qtyInput.focus(); return; }
+      if (!authorizer) { help.textContent = 'Write who authorised this item.'; authorizerInput.focus(); return; }
+      if (isProject && !projectNo) { help.textContent = 'Project stock needs its project number.'; projectNoInput.focus(); return; }
+
+      var chosen = locationSelect.value;
+      var zone;
+      var locLabel;
+      if (chosen === 'Table') {
+        zone = { type: 'table' };
+        locLabel = 'Table';
+      } else if (chosen === 'floor') {
+        var placed = ITEMS.filter(function (item) {
+          return item.room === el.dataset.room && item.zone.type === 'floor';
+        }).length;
+        zone = {
+          type: 'floor',
+          x: 1.2 + (placed % 3) * 1.6,
+          z: 1.1 + Math.min(2, Math.floor(placed / 3)) * 1.5
+        };
+        locLabel = 'W' + (placed + 1);
+      } else {
+        zone = { type: 'cabinet', level: chosen.charAt(0), bay: parseInt(chosen.slice(1), 10) };
+        locLabel = chosen;
+      }
+
+      var item = {
+        id: 'u' + Date.now().toString(36),
+        room: el.dataset.room,
+        name: name,
+        qty: qty,
+        authorizer: authorizer,
+        project: isProject ? projectNo : null,
+        zone: zone,
+        locLabel: locLabel
+      };
+
+      ITEMS.push(item);
+      roomItems.push(item);
+      storeItem(item);
+
+      form.reset();
+      projectNoInput.disabled = true;
+
+      var stock = el.querySelector('.stock');
+      if (stock) { buildStock(stock, roomItems); }
+      if (box) { syncLocators(box, room, roomItems); }
+      if (searchApply) { searchApply(); }
+
+      help.textContent = 'Added to the register. Saved in this browser only.';
+    });
   }
 
   // 3D room cutaway: the box rotates, the browser culls the walls facing away from the viewer.
-  function setupViewer(viewer, room) {
+  function setupViewer(viewer, room, items) {
     var box = viewer.querySelector('.viewer__box');
     var stage = viewer.querySelector('.viewer__stage');
     var reset = viewer.querySelector('[data-reset]');
@@ -285,10 +552,13 @@
     box.style.setProperty('--rw', room.w);
     box.style.setProperty('--rl', room.l);
     box.style.setProperty('--rh', room.h);
+    // Frame each room in the stage: long rooms draw at a smaller metre scale so the whole box stays in view.
+    box.style.setProperty('--pv', Math.min(30, 320 / Math.max(room.w, room.l)) + 'px');
 
     buildWalls3d(box, room);
-    if (room.cabinet) { buildCabinet3d(box, room); }
-    if (room.table) { buildTable3d(box, room); }
+    if (room.cabinet) { buildCabinet3d(box, room, items); }
+    if (room.table) { buildTable3d(box, room, items); }
+    buildFloorMarkers(box, room, items);
 
     stage.setAttribute('aria-label', '3D view of the ' + room.name + ': floor ' + room.w + ' by ' + room.l + ' metres, ceiling height ' + room.h + ' metres. Drag, or use the arrow keys, to rotate; zoom with the plus and minus buttons, the keyboard, or the mouse wheel.');
 
@@ -372,6 +642,22 @@
     var room = ROOMS[el.dataset.room];
     if (!room) { return; }
 
+    var roomItems = ITEMS.filter(function (item) { return item.room === el.dataset.room; });
+    var floorNo = 0;
+    roomItems.forEach(function (item) {
+      if (item.zone.type === 'cabinet') {
+        item.locLabel = item.zone.level + item.zone.bay;
+      } else if (item.zone.type === 'table') {
+        item.locLabel = 'Table';
+      } else {
+        floorNo += 1;
+        item.locLabel = 'W' + floorNo;
+      }
+    });
+
+    var count = el.querySelector('[data-count]');
+    if (count) { count.textContent = roomItems.length + (roomItems.length === 1 ? ' item' : ' items'); }
+
     var size = el.querySelector('[data-size]');
     if (size) { size.textContent = formatSize(room); }
 
@@ -420,48 +706,79 @@
     }
 
     var viewer = el.querySelector('[data-viewer]');
-    if (viewer) { setupViewer(viewer, room); }
+    if (viewer) { setupViewer(viewer, room, roomItems); }
+
+    var stock = el.querySelector('.stock');
+    if (stock) { buildStock(stock, roomItems); }
+
+    setupAddForm(el, room, roomItems);
   });
 
-  // Search filters the spaces on the register page.
-  var input = document.getElementById('search-q');
-  if (!input) { return; }
+  // One search bar per page: spaces on the home register, items on a room page.
+  var searchApply = null;
 
-  var rooms = Array.prototype.slice.call(document.querySelectorAll('.room'));
-  var empty = document.getElementById('empty');
-  var emptyQ = document.getElementById('empty-q');
-  var clearBtn = document.getElementById('search-clear');
-  var emptyClear = document.getElementById('empty-clear');
-  var status = document.getElementById('result-status');
+  (function setupSearch() {
+    var search = document.querySelector('.search');
+    if (!search) { return; }
+    var input = search.querySelector('input');
+    var clearBtn = search.querySelector('.search__clear');
+    if (!input || !clearBtn) { return; }
 
-  function apply() {
-    var term = input.value.trim().toLowerCase();
-    var shown = 0;
+    var status = document.getElementById('result-status');
+    var register = document.querySelector('.register');
+    var stock = document.querySelector('.stock');
+    var empty = document.getElementById('empty');
+    var emptyQ = document.getElementById('empty-q');
+    var emptyClear = document.getElementById('empty-clear');
+    var noneLine = stock ? stock.querySelector('[data-stock-none]') : null;
+    var noneQ = stock ? stock.querySelector('[data-stock-q]') : null;
+    var spaces = register ? Array.prototype.slice.call(register.querySelectorAll('.room')) : [];
 
-    rooms.forEach(function (room) {
-      var hit = term === '' || room.dataset.name.indexOf(term) !== -1;
-      room.hidden = !hit;
-      if (hit) { shown += 1; }
+    function apply() {
+      var term = input.value.trim().toLowerCase();
+      var shown = 0;
+
+      if (register) {
+        spaces.forEach(function (space) {
+          var hit = term === '' || (space.dataset.name || '').indexOf(term) !== -1;
+          space.hidden = !hit;
+          if (hit) { shown += 1; }
+        });
+        if (empty) { empty.hidden = shown !== 0; }
+        if (emptyQ) { emptyQ.textContent = input.value.trim(); }
+      } else if (stock) {
+        var rows = stock.querySelectorAll('[data-stock-body] tr');
+        rows.forEach(function (row) {
+          var hit = term === '' || (row.textContent || '').toLowerCase().indexOf(term) !== -1;
+          row.hidden = !hit;
+          if (hit) { shown += 1; }
+        });
+        if (noneLine) { noneLine.hidden = shown !== 0 || rows.length === 0; }
+        if (noneQ) { noneQ.textContent = input.value.trim(); }
+      }
+
+      clearBtn.hidden = term === '';
+      if (status) {
+        var noun = register ? 'space' : 'item';
+        status.textContent = term === '' ? '' : (shown === 0
+          ? 'No ' + noun + ' matches the search.'
+          : shown + (shown === 1 ? ' ' + noun + ' shown.' : ' ' + noun + 's shown.'));
+      }
+    }
+
+    function clear() {
+      input.value = '';
+      apply();
+      input.focus();
+    }
+
+    input.addEventListener('input', apply);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { clear(); }
     });
+    clearBtn.addEventListener('click', clear);
+    if (emptyClear) { emptyClear.addEventListener('click', clear); }
 
-    empty.hidden = shown !== 0;
-    emptyQ.textContent = input.value.trim();
-    clearBtn.hidden = term === '';
-    status.textContent = term === '' ? '' : (shown === 0
-      ? 'No space matches the search.'
-      : shown + (shown === 1 ? ' space shown.' : ' spaces shown.'));
-  }
-
-  function clear() {
-    input.value = '';
-    apply();
-    input.focus();
-  }
-
-  input.addEventListener('input', apply);
-  input.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { clear(); }
-  });
-  clearBtn.addEventListener('click', clear);
-  emptyClear.addEventListener('click', clear);
+    searchApply = apply;
+  })();
 })();
