@@ -4,8 +4,10 @@ declare(strict_types=1);
 /**
  * TEMPORARY read-only database inspector.
  *
- * The deploy workflow replaces __DB_ADMIN_TOKEN__ with a repository secret
- * (secrets.DB_ADMIN_TOKEN) before uploading, so the token is never in git.
+ * The access token is an HMAC derived from the server-only DB password in
+ * config.local.php, so no secret lives in this file or in git. Compute the
+ * expected token with:
+ *   php -r 'require "db.php"; echo hash_hmac("sha256", "db-inspect-v1", $pass);'
  * This file is removed from the repository once the inspection is done.
  *
  * Actions (append ?token=...&action=...):
@@ -15,17 +17,17 @@ declare(strict_types=1);
  *   purge         delete this script from the server
  */
 
-$expected = '__DB_ADMIN_TOKEN__';
+require __DIR__ . '/db.php';
+
+$expected = hash_hmac('sha256', 'db-inspect-v1', (string) ($pass ?? ''));
 $given = (string) ($_GET['token'] ?? ($_SERVER['HTTP_X_ADMIN_TOKEN'] ?? ''));
 
-if ($expected === '__DB_ADMIN_TOKEN__' || $expected === '' || !hash_equals($expected, $given)) {
+if (!hash_equals($expected, $given)) {
     http_response_code(404);
     header('Content-Type: text/plain; charset=utf-8');
     echo "Not found\n";
     exit;
 }
-
-require __DIR__ . '/db.php';
 
 header('Content-Type: text/plain; charset=utf-8');
 header('X-Robots-Tag: noindex, nofollow');

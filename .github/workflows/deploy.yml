@@ -19,11 +19,6 @@ jobs:
       - name: Lint PHP files
         run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
 
-      - name: Inject inspection token
-        env:
-          DB_ADMIN_TOKEN: ${{ secrets.DB_ADMIN_TOKEN }}
-        run: php -r 'file_put_contents("db-inspect.php", str_replace("__DB_ADMIN_TOKEN__", (string) getenv("DB_ADMIN_TOKEN"), file_get_contents("db-inspect.php")));'
-
       - name: Upload to FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
