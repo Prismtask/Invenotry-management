@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Warehouse, DKIM House Inventory</title>
-  <meta name="description" content="Warehouse stock register at DKIM House Inventory, floor 6.07 by 14.16 metres, ceiling 4.2 metres.">
+  <meta name="description" content="Warehouse stock register at DKIM House Inventory, floor 6.07 by 8.05 metres, ceiling 4.2 metres.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
 <body>
   <header class="topbar">
     <div class="container topbar__inner">
-      <a class="brand" href="index.html" aria-label="DKIM House Inventory home">
+      <a class="brand" href="index.php" aria-label="DKIM House Inventory home">
         <img src="dki_logo.png" width="46" height="40" alt="">
       </a>
       <div class="search" role="search">
@@ -36,10 +36,15 @@
   <main class="container room-page" id="main" data-room="warehouse">
     <div class="page-head">
       <h1>Warehouse</h1>
-      <span class="dims num" data-size>6.07 × 14.16 × 4.2&nbsp;m</span>
+      <span class="dims num" data-size>6.07 × 8.05 × 4.2&nbsp;m</span>
     </div>
     <div class="room-lay">
-      <figure class="viewer" data-viewer>
+      <div class="room-model">
+        <div class="view-switch" role="group" aria-label="Model view">
+          <button class="view-switch__btn" type="button" data-view="plan" aria-pressed="false">2D plan</button>
+          <button class="view-switch__btn" type="button" data-view="3d" aria-pressed="true">3D model</button>
+        </div>
+        <figure class="viewer" data-viewer>
         <div class="viewer__stage" tabindex="0" aria-roledescription="3D room view" aria-label="3D room view. Rotate with the arrow keys, or drag.">
           <div class="viewer__box" aria-hidden="true">
             <span class="face face--floor"></span>
@@ -58,9 +63,17 @@
           <button class="textbtn" type="button" data-reset>Reset view</button>
         </figcaption>
       </figure>
+      <figure class="plan-figure" data-plan-view hidden>
+        <div class="plan plan--warehouse">
+          <span class="plan__dim plan__dim--top"><span class="dim__value num">6.07&nbsp;m</span></span>
+          <span class="plan__dim plan__dim--side"><span class="dim__value num">8.05&nbsp;m</span></span>
+          <span class="plan__room"></span>
+        </div>
+      </figure>
+      </div>
       <dl class="spec" data-spec>
         <div><dt>Floor width</dt><dd class="num" data-spec-w>6.07&nbsp;m</dd></div>
-        <div><dt>Floor length</dt><dd class="num" data-spec-l>14.16&nbsp;m</dd></div>
+        <div><dt>Floor length</dt><dd class="num" data-spec-l>8.05&nbsp;m</dd></div>
         <div><dt>Ceiling height</dt><dd class="num" data-spec-h>4.2&nbsp;m</dd></div>
       </dl>
     </div>
@@ -97,7 +110,7 @@
           </div>
           <div class="add__foot">
             <button class="add__submit" type="submit">Add item</button>
-            <p class="add__help" role="status">Saved in this browser only; not shared yet.</p>
+            <p class="add__help" role="status">Saved to the shared stock register.</p>
           </div>
         </form>
       </details>
@@ -116,7 +129,7 @@
       <p class="stock__none" data-stock-none hidden>No item matches “<span data-stock-q></span>”.</p>
       <div class="empty-panel" data-stock-empty hidden>
         <p><strong>No stock recorded yet.</strong> Items added to this space will appear here.</p>
-        <a class="textbtn" href="index.html">Back to all spaces</a>
+        <a class="textbtn" href="index.php">Back to all spaces</a>
       </div>
     </section>
 

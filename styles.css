@@ -110,7 +110,7 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 
 /* The plan, drawn at the shared metre scale; width and length come from the room data, the classes are the no-script fallback */
 .plan { position: relative; width: calc(var(--metre) * var(--plan-w, 6)); height: calc(var(--metre) * var(--plan-h, 6)); }
-.plan--warehouse { --plan-w: 6.07; --plan-h: 14.16; }
+.plan--warehouse { --plan-w: 6.07; --plan-h: 8.05; }
 .plan--training { --plan-w: 2.04; --plan-h: 9.6; }
 
 .plan__room {
@@ -204,6 +204,18 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 
 /* 3D room cutaway: walls face inward, so the browser's backface culling hides the near walls and keeps the far ones as you rotate */
 .viewer { margin: 0; display: grid; gap: var(--space-md); --pv: 30px; }
+
+/* 2D plan / 3D model switch */
+.room-model { display: grid; gap: var(--space-md); align-content: start; min-width: 0; }
+.view-switch { display: inline-flex; width: fit-content; border: 1px solid var(--color-rule); }
+.view-switch__btn { min-height: 32px; padding: 0 var(--space-md); border: 0; background: var(--color-paper); color: var(--color-ink-2); font: 500 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.view-switch__btn + .view-switch__btn { border-left: 1px solid var(--color-rule); }
+.view-switch__btn:hover { background: var(--color-paper-2); }
+.view-switch__btn[aria-pressed="true"] { background: var(--color-ink); color: var(--color-accent-ink); }
+.view-switch__btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.view-switch__btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.plan-figure { margin: 0; display: grid; place-items: center; min-height: 360px; padding-block: var(--space-lg); }
+.room-model .plan { --metre: 40px; }
 .viewer__stage { position: relative; display: grid; place-items: center; min-height: 360px; perspective: 1000px; perspective-origin: 50% 42%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; outline: 2px solid transparent; outline-offset: var(--space-xs); }
 .viewer__stage:focus-visible { outline-color: var(--color-focus); }
 .viewer__stage:active { cursor: grabbing; }
@@ -311,11 +323,13 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
   .room h2 { font-size: var(--text-xl); }
   .board { min-height: 240px; padding-block-start: var(--space-xl); padding-inline-start: var(--space-lg); }
   .viewer__stage { min-height: 280px; }
+  .room-model .plan { --metre: 24px; }
+  .plan-figure { min-height: 260px; }
   .add__grid { grid-template-columns: minmax(0, 1fr); }
   .empty { padding: var(--space-lg); }
   .empty-panel { padding: var(--space-lg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .room, .brand, .search input, .search__clear, .textbtn, .zbtn, .add__submit, .field input, .field select { transition: background-color 1ms linear, border-color 1ms linear, color 1ms linear; }
+  .room, .brand, .search input, .search__clear, .textbtn, .zbtn, .add__submit, .view-switch__btn, .field input, .field select { transition: background-color 1ms linear, border-color 1ms linear, color 1ms linear; }
 }

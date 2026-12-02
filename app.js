@@ -1,4 +1,4 @@
-(function () {
+(async function () {
   'use strict';
 
   // One place for the room data, in metres: floor width, floor length, ceiling height.
@@ -6,7 +6,7 @@
   // The markup carries matching fallback text for when scripts are off.
   var ROOMS = {
     warehouse: {
-      name: 'warehouse', w: 6.07, l: 14.16, h: 4.2,
+      name: 'warehouse', w: 6.07, l: 8.05, h: 4.2,
       view: { yaw: -35, pitch: -24 },
       openings: [
         { side: 'north', from: 0.535, to: 5.535, h: 3.8, type: 'garage' },
@@ -20,8 +20,8 @@
       openings: [
         { side: 'west', from: 8.4, to: 9.3, h: 2.1, type: 'door' }
       ],
-      cabinet: { side: 'east', depth: 0.5, from: 3.7, to: 9.3, h: 3.5, sections: 6, levels: [{ key: 'A', name: 'upper', h: 2.2 }, { key: 'B', name: 'lower', h: 1.3 }], shelves: 'upper 3 (top largest), lower 2' },
-      table: { side: 'east', depth: 0.6, from: 1.55, to: 3.4, h: 0.78, drawer: { from: 1.55, to: 2.4, h: 0.65 } }
+      cabinet: { side: 'east', depth: 0.5, from: 3.7, to: 9.3, h: 3.3, topGap: 0.2, sections: 6, levels: [{ key: 'A', name: 'upper', h: 2.2 }, { key: 'B', name: 'lower', h: 1.1 }], shelves: 'upper 3 (top largest), lower 2' },
+      table: { side: 'east', depth: 0.6, from: 0.15, to: 3.7, h: 0.78, drawer: { from: 0.15, to: 1.0, h: 0.65 } }
     }
   };
 
@@ -45,20 +45,48 @@
     { id: 't7', room: 'training', name: 'Tripod stands', qty: 4, authorizer: 'Aina', project: 'PRJ-097', zone: { type: 'cabinet', level: 'A', bay: 2 } }
   ];
 
-  // Items added in the browser persist here; they are local to this device until a backend exists.
+  // Storage: served over http(s), the register reads and writes the MySQL database through
+  // the PHP API (api/items.php). Opened straight from disk, additions stay in this browser only.
   var STORED_KEY = 'dkim-inventory-items-v1';
-  try {
-    var storedItems = JSON.parse(localStorage.getItem(STORED_KEY) || '[]');
-    if (Array.isArray(storedItems)) { ITEMS = ITEMS.concat(storedItems); }
-  } catch (e) { /* storage unavailable; keep the seed data */ }
+  var serverItems = null;
 
-  function storeItem(item) {
+  function hasServer() {
+    return location.protocol === 'http:' || location.protocol === 'https:';
+  }
+
+  function loadServerItems() {
+    return fetch('api/items.php', { headers: { Accept: 'application/json' } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .catch(function () { return null; });
+  }
+
+  function saveLocal(item) {
     try {
       var list = JSON.parse(localStorage.getItem(STORED_KEY) || '[]');
       if (!Array.isArray(list)) { list = []; }
       list.push(item);
       localStorage.setItem(STORED_KEY, JSON.stringify(list));
     } catch (e) { /* storage unavailable; the item stays for this session */ }
+  }
+
+  function storeItem(item) {
+    if (serverItems) {
+      var payload = JSON.parse(JSON.stringify(item));
+      delete payload.locLabel;
+      return fetch('api/items.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        if (!res.ok) { throw new Error('HTTP ' + res.status); }
+        return 'db';
+      }).catch(function () {
+        saveLocal(item);
+        return 'local';
+      });
+    }
+    saveLocal(item);
+    return Promise.resolve('local');
   }
 
   function round1(n) {
@@ -322,7 +350,10 @@
     g.face('cab-face--side', depthPx, d.h * g.pv, g.x(midX), dY, g.z(d.to), '');
 
     var legH = t.h - top;
-    g.face('cab-face--leg', top * g.pv, legH * g.pv, g.x(room.w - t.depth), g.y(legH / 2), g.z(t.to - top / 2), 'rotateY(-90deg)');
+    var needsLeg = !room.cabinet || t.to < room.cabinet.from - 0.01;
+    if (needsLeg) {
+      g.face('cab-face--leg', top * g.pv, legH * g.pv, g.x(room.w - t.depth), g.y(legH / 2), g.z(t.to - top / 2), 'rotateY(-90deg)');
+    }
 
     // Stock on the table, shown on the drawer front.
     applyTableStock(drawer, items);
@@ -405,6 +436,8 @@
       btn.setAttribute('aria-label', 'Show ' + item.name + ' on the model');
       btn.addEventListener('click', function () {
         if (!box) { return; }
+        var roomEl = stock.closest('[data-room]');
+        if (roomEl && roomEl._setView) { roomEl._setView('3d'); }
         var wasPressed = btn.getAttribute('aria-pressed') === 'true';
         box.querySelectorAll('[data-item-ids]').forEach(function (mark) {
           mark.classList.remove('is-active');
@@ -438,6 +471,7 @@
     var projectBox = form.querySelector('#add-is-project');
     var projectNoInput = form.querySelector('#add-project');
     var help = form.querySelector('.add__help');
+    if (serverItems) { help.textContent = 'Saved to the inventory_management database.'; }
     var box = el.querySelector('.viewer__box');
 
     if (room.cabinet) {
@@ -515,7 +549,6 @@
 
       ITEMS.push(item);
       roomItems.push(item);
-      storeItem(item);
 
       form.reset();
       projectNoInput.disabled = true;
@@ -525,8 +558,36 @@
       if (box) { syncLocators(box, room, roomItems); }
       if (searchApply) { searchApply(); }
 
-      help.textContent = 'Added to the register. Saved in this browser only.';
+      storeItem(item).then(function (where) {
+        help.textContent = where === 'db'
+          ? 'Added to the register. Saved to the database.'
+          : 'Added to the register. Saved in this browser only.';
+      });
     });
+  }
+
+  // Switch between the 2D plan and the 3D model on a room page.
+  function setupViewSwitch(el) {
+    var switcher = el.querySelector('.view-switch');
+    var viewerFig = el.querySelector('[data-viewer]');
+    var planFig = el.querySelector('[data-plan-view]');
+    if (!switcher || !viewerFig || !planFig) { return null; }
+    var buttons = Array.prototype.slice.call(switcher.querySelectorAll('button'));
+
+    function set(view) {
+      var is3d = view === '3d';
+      viewerFig.hidden = !is3d;
+      planFig.hidden = is3d;
+      buttons.forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.dataset.view === view));
+      });
+    }
+
+    buttons.forEach(function (b) {
+      b.addEventListener('click', function () { set(b.dataset.view); });
+    });
+
+    return set;
   }
 
   // 3D room cutaway: the box rotates, the browser culls the walls facing away from the viewer.
@@ -638,6 +699,19 @@
     syncZoom();
   }
 
+  // The MySQL database, when the PHP API is reachable, is the source of truth; otherwise
+  // the built-in seed plus this browser's saved additions apply.
+  var fromServer = hasServer() ? await loadServerItems() : null;
+  if (Array.isArray(fromServer)) {
+    serverItems = fromServer;
+    ITEMS = fromServer;
+  } else {
+    try {
+      var storedItems = JSON.parse(localStorage.getItem(STORED_KEY) || '[]');
+      if (Array.isArray(storedItems)) { ITEMS = ITEMS.concat(storedItems); }
+    } catch (e) { /* keep the seed data */ }
+  }
+
   document.querySelectorAll('[data-room]').forEach(function (el) {
     var room = ROOMS[el.dataset.room];
     if (!room) { return; }
@@ -686,6 +760,7 @@
         var cab = room.cabinet;
         fixtures.push(['Cabinet', round1(cab.to - cab.from) + ' × ' + round1(cab.depth) + ' × ' + round1(cab.h) + NBSP + 'm']);
         fixtures.push(['Cabinet levels', cab.levels.map(function (l) { return l.name + ' ' + l.h + NBSP + 'm'; }).join(', ')]);
+        if (cab.topGap) { fixtures.push(['Cabinet top gap', round1(cab.topGap) + NBSP + 'm']); }
         fixtures.push(['Cabinet sections', cab.levels.map(function (l) { return l.key + '1-' + l.key + cab.sections; }).join(', ')]);
         if (cab.shelves) { fixtures.push(['Cabinet shelves', cab.shelves]); }
       }
@@ -707,6 +782,8 @@
 
     var viewer = el.querySelector('[data-viewer]');
     if (viewer) { setupViewer(viewer, room, roomItems); }
+
+    el._setView = setupViewSwitch(el);
 
     var stock = el.querySelector('.stock');
     if (stock) { buildStock(stock, roomItems); }

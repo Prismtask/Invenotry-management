@@ -14,7 +14,7 @@
 <body>
   <header class="topbar">
     <div class="container topbar__inner">
-      <a class="brand" href="index.html" aria-label="DKIM House Inventory home">
+      <a class="brand" href="index.php" aria-label="DKIM House Inventory home">
         <img src="dki_logo.png" width="46" height="40" alt="">
       </a>
       <div class="search" role="search">
@@ -40,10 +40,10 @@
     </div>
 
     <section class="register" aria-label="Spaces on the register">
-      <a class="room room--warehouse" data-room="warehouse" data-name="warehouse" href="warehouse.html">
+      <a class="room room--warehouse" data-room="warehouse" data-name="warehouse" href="warehouse.php">
         <div class="room__head">
           <h2>Warehouse</h2>
-          <span class="room__dims num" data-size>6.07 × 14.16 × 4.2&nbsp;m</span>
+          <span class="room__dims num" data-size>6.07 × 8.05 × 4.2&nbsp;m</span>
         </div>
         <figure class="board" aria-hidden="true">
           <div class="plan plan--warehouse">
@@ -55,7 +55,7 @@
         <span class="room__foot"><span>Open register</span><span class="room__count num" data-count></span></span>
       </a>
 
-      <a class="room room--training" data-room="training" data-name="training room" href="training-room.html">
+      <a class="room room--training" data-room="training" data-name="training room" href="training-room.php">
         <div class="room__head">
           <h2>Training room</h2>
           <span class="room__dims num" data-size>2.04 × 9.6 × 3.5&nbsp;m</span>

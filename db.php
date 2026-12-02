@@ -1,0 +1,66 @@
+<?php
+declare(strict_types=1);
+
+// MySQL connection settings (XAMPP defaults).
+$host = "localhost";
+$user = "root";
+$pass = "";
+$dbname = "inventory_management";
+
+/**
+ * Shared PDO connection for the inventory.
+ *
+ * The first call creates the database (if MySQL does not have it yet) and the
+ * items table, so a fresh XAMPP install works without importing SQL by hand.
+ * The 12 starter items are inserted by install.php, not here.
+ */
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+
+    global $host, $user, $pass, $dbname;
+
+    $options = [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES => false,
+    ];
+
+    try {
+        $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $user, $pass, $options);
+    } catch (PDOException $e) {
+        // 1049 = unknown database: create it, then reconnect.
+        if ((int) ($e->errorInfo[1] ?? 0) !== 1049) {
+            throw $e;
+        }
+
+        $server = new PDO("mysql:host=$host;charset=utf8mb4", $user, $pass, $options);
+        $server->exec("CREATE DATABASE IF NOT EXISTS `$dbname` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $user, $pass, $options);
+    }
+
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS items (
+            seq INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            id VARCHAR(32) NOT NULL,
+            room VARCHAR(20) NOT NULL DEFAULT \'\',
+            name VARCHAR(120) NOT NULL,
+            qty INT UNSIGNED NOT NULL,
+            authorizer VARCHAR(80) NOT NULL,
+            project VARCHAR(32) NULL,
+            zone_type ENUM(\'cabinet\', \'table\', \'floor\') NOT NULL,
+            zone_level CHAR(1) NULL,
+            zone_bay TINYINT UNSIGNED NULL,
+            zone_x DECIMAL(6,2) NULL,
+            zone_z DECIMAL(6,2) NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (seq),
+            UNIQUE KEY uq_items_id (id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+
+    return $pdo;
+}
