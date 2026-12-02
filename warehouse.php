@@ -55,7 +55,7 @@
           </div>
         </div>
         <figcaption class="viewer__help">
-          <span>Drag to rotate. Arrow keys rotate; + and − zoom.</span>
+          <span>Drag to rotate. Pinch, scroll or the + and − buttons to zoom.</span>
           <div class="viewer__controls" role="group" aria-label="Zoom">
             <button class="zbtn" type="button" data-zoom-out aria-label="Zoom out">−</button>
             <button class="zbtn" type="button" data-zoom-in aria-label="Zoom in">+</button>

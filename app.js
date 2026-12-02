@@ -621,7 +621,7 @@
     if (room.table) { buildTable3d(box, room, items); }
     buildFloorMarkers(box, room, items);
 
-    stage.setAttribute('aria-label', '3D view of the ' + room.name + ': floor ' + room.w + ' by ' + room.l + ' metres, ceiling height ' + room.h + ' metres. Drag, or use the arrow keys, to rotate; zoom with the plus and minus buttons, the keyboard, or the mouse wheel.');
+    stage.setAttribute('aria-label', '3D view of the ' + room.name + ': floor ' + room.w + ' by ' + room.l + ' metres, ceiling height ' + room.h + ' metres. Drag, or use the arrow keys, to rotate; zoom with a pinch, the plus and minus buttons, the keyboard, or the mouse wheel.');
 
     function render() {
       // Apparent size at the centre plane equals the zoom factor, achieved by moving the scene along
@@ -641,14 +641,49 @@
       syncZoom();
     }
 
+    // Track each pointer so a two-finger pinch dollies the camera instead of rotating the room.
+    var pointers = [];
+    var pinchDistance = 0;
+
+    function distanceBetween(a, b) {
+      var dx = b.x - a.x;
+      var dy = b.y - a.y;
+      return Math.sqrt(dx * dx + dy * dy) || 1;
+    }
+
     stage.addEventListener('pointerdown', function (e) {
-      dragging = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
+      pointers.push({ id: e.pointerId, x: e.clientX, y: e.clientY });
       if (stage.setPointerCapture) { stage.setPointerCapture(e.pointerId); }
+      if (pointers.length === 1) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+      } else if (pointers.length === 2) {
+        dragging = false;
+        pinchDistance = distanceBetween(pointers[0], pointers[1]);
+      }
     });
 
     stage.addEventListener('pointermove', function (e) {
+      var i;
+      for (i = 0; i < pointers.length; i += 1) {
+        if (pointers[i].id === e.pointerId) {
+          pointers[i].x = e.clientX;
+          pointers[i].y = e.clientY;
+          break;
+        }
+      }
+      if (i === pointers.length) { return; }
+
+      if (pointers.length >= 2) {
+        // Spread fingers apart to zoom in, pinch together to zoom out. The zoom is incremental,
+        // so it stays responsive at the min/max limits.
+        var distance = distanceBetween(pointers[0], pointers[1]);
+        setZoom(zoom * (distance / pinchDistance));
+        pinchDistance = distance;
+        return;
+      }
+
       if (!dragging) { return; }
       yaw += (e.clientX - lastX) * 0.4;
       pitch = Math.max(-80, Math.min(-4, pitch - (e.clientY - lastY) * 0.3));
@@ -657,7 +692,20 @@
       render();
     });
 
-    function stop() { dragging = false; }
+    function stop(e) {
+      pointers = pointers.filter(function (p) { return p.id !== e.pointerId; });
+      if (pointers.length === 1) {
+        // One finger lifted: resume rotating from where the other finger is, with no jump.
+        dragging = true;
+        lastX = pointers[0].x;
+        lastY = pointers[0].y;
+      } else if (pointers.length >= 2) {
+        dragging = false;
+        pinchDistance = distanceBetween(pointers[0], pointers[1]);
+      } else {
+        dragging = false;
+      }
+    }
     stage.addEventListener('pointerup', stop);
     stage.addEventListener('pointercancel', stop);
 
