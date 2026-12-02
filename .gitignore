@@ -1,2 +1,5 @@
 # Local server files
 *.log
+
+# Per-server database credentials (copy config.local.example.php)
+config.local.php

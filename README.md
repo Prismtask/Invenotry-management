@@ -21,7 +21,7 @@ seeds nothing.
 
 ## Database
 
-The connection lives in `db.php`:
+The connection lives in `db.php`. On XAMPP it defaults to:
 
 ```php
 $host = "localhost";
@@ -30,9 +30,37 @@ $pass = "";
 $dbname = "inventory_management";
 ```
 
-`db.php` creates the database and table on first use, so the installer is only
-needed to load the starter stock. `schema.sql` has the same schema for
+On XAMPP, `db.php` creates the database and table on first use, so the installer
+is only needed to load the starter stock. `schema.sql` has the same schema for
 reference or import through phpMyAdmin.
+
+On shared hosting, create the database in the host's control panel (most shared
+hosts forbid `CREATE DATABASE`), copy `config.local.example.php` to
+`config.local.php`, and fill in the four values. `db.php` loads that file
+automatically when present. `config.local.php` is git-ignored and excluded from
+deploys, so credentials never reach GitHub.
+
+## Deploy to shared hosting
+
+GitHub Pages cannot run PHP or MySQL, so the live site needs a PHP host
+(InfinityFree, AwardSpace, or any shared host with PHP 8.1+ and MySQL).
+
+1. Create the database and a database user in the hosting control panel.
+2. Upload `config.local.php` (copied from `config.local.example.php`) to the web
+   root once, using the host's File Manager or FTP.
+3. In the GitHub repository, add these secrets under **Settings → Secrets and
+   variables → Actions**:
+   - `FTP_SERVER` — FTP host from the hosting panel
+   - `FTP_USERNAME` — FTP username
+   - `FTP_PASSWORD` — FTP password
+
+   Optionally set a repository variable `FTP_SERVER_DIR` for the web root
+   (`/htdocs/` on InfinityFree, `./` on AwardSpace). The workflow defaults to
+   `/htdocs/`.
+4. Push to `main`. `.github/workflows/deploy.yml` lints every PHP file and syncs
+   the project over FTP. `config.local.php` is excluded, so the copy on the
+   server is never uploaded over or deleted.
+5. Open `install.php` once on the live domain to seed the starter items.
 
 ## How it works
 

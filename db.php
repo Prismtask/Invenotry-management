@@ -7,6 +7,14 @@ $user = "root";
 $pass = "";
 $dbname = "inventory_management";
 
+// Shared hosting: create config.local.php next to this file to override the
+// four settings above (see config.local.example.php). It is git-ignored and
+// excluded from the FTP deploy, so each server keeps its own credentials.
+$localConfig = __DIR__ . '/config.local.php';
+if (is_file($localConfig)) {
+    require $localConfig;
+}
+
 /**
  * Shared PDO connection for the inventory.
  *
@@ -37,9 +45,21 @@ function db(): PDO
             throw $e;
         }
 
-        $server = new PDO("mysql:host=$host;charset=utf8mb4", $user, $pass, $options);
-        $server->exec("CREATE DATABASE IF NOT EXISTS `$dbname` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-        $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $user, $pass, $options);
+        try {
+            $server = new PDO("mysql:host=$host;charset=utf8mb4", $user, $pass, $options);
+            $server->exec("CREATE DATABASE IF NOT EXISTS `$dbname` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+            $pdo = new PDO("mysql:host=$host;dbname=$dbname;charset=utf8mb4", $user, $pass, $options);
+        } catch (PDOException $createError) {
+            // Shared hosts normally forbid CREATE DATABASE, so the database has
+            // to be created in the hosting control panel first.
+            throw new RuntimeException(
+                "Database `$dbname` does not exist and could not be created automatically " .
+                '(a shared host usually forbids CREATE DATABASE). Create it in the ' .
+                'hosting control panel and set its name/user/password in config.local.php.',
+                0,
+                $createError
+            );
+        }
     }
 
     $pdo->exec(
