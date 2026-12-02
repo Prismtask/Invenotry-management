@@ -3,3 +3,6 @@
 
 # Per-server database credentials (copy config.local.example.php)
 config.local.php
+
+# Exported live data (contains real inventory rows)
+live-dump.sql
