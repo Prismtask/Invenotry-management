@@ -261,6 +261,9 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 .stock__table td.num { font-family: var(--font-outlier); font-size: var(--text-sm); }
 .stock__proj { white-space: nowrap; }
 .stock__loc { white-space: nowrap; }
+.stock__actions { white-space: nowrap; }
+.stock__actions .textbtn + .textbtn { margin-left: var(--space-md); }
+.stock__delete:hover { color: var(--color-error); }
 
 .viewer__help { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); font: 500 var(--text-sm)/1.3 var(--font-body); color: var(--color-ink-2); }
 

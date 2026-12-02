@@ -65,8 +65,8 @@ GitHub Pages cannot run PHP or MySQL, so the live site needs a PHP host
 ## How it works
 
 - `index.php`, `warehouse.php`, `training-room.php` — the pages.
-- `app.js` — the register table, 2D plan, 3D model and the add-item form.
-- `api/items.php` — JSON API: `GET` lists items, `POST` adds one.
+- `app.js` — the register table, 2D plan, 3D model and the add/edit form.
+- `api/items.php` — JSON API: `GET` lists items, `POST` adds one, `PUT ?id=` updates one, `DELETE ?id=` removes one.
 - `install.php` — one-time database seed.
 - `lib/items.php` — validation and SQL helpers.
 

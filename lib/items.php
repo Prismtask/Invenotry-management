@@ -12,7 +12,8 @@ function clean_item(array $raw): ?array
     $qty = filter_var($raw['qty'] ?? null, FILTER_VALIDATE_INT, [
         'options' => ['min_range' => 1],
     ]);
-    $project = $raw['project'] === null || $raw['project'] === '' ? null : trim((string) $raw['project']);
+    $projectValue = $raw['project'] ?? null;
+    $project = $projectValue === null || $projectValue === '' ? null : trim((string) $projectValue);
     $zone = $raw['zone'] ?? null;
 
     if ($name === '' || $authorizer === '' || $qty === false || !is_array($zone)) {
@@ -117,4 +118,62 @@ function insert_item(PDO $pdo, array $item): void
 function count_items(PDO $pdo): int
 {
     return (int) $pdo->query('SELECT COUNT(*) FROM items')->fetchColumn();
+}
+
+/** True when an item with this id is already stored. */
+function item_exists(PDO $pdo, string $id): bool
+{
+    $stmt = $pdo->prepare('SELECT 1 FROM items WHERE id = ?');
+    $stmt->execute([$id]);
+
+    return $stmt->fetchColumn() !== false;
+}
+
+/**
+ * Update one existing item's editable fields. The room is left untouched, so an
+ * edit cannot move a line to another space. Returns false for an unknown id.
+ */
+function update_item(PDO $pdo, array $item): bool
+{
+    if (!item_exists($pdo, $item['id'])) {
+        return false;
+    }
+
+    $stmt = $pdo->prepare(
+        'UPDATE items SET
+            name = :name,
+            qty = :qty,
+            authorizer = :authorizer,
+            project = :project,
+            zone_type = :zone_type,
+            zone_level = :zone_level,
+            zone_bay = :zone_bay,
+            zone_x = :zone_x,
+            zone_z = :zone_z
+         WHERE id = :id'
+    );
+
+    $stmt->execute([
+        ':id' => $item['id'],
+        ':name' => $item['name'],
+        ':qty' => $item['qty'],
+        ':authorizer' => $item['authorizer'],
+        ':project' => $item['project'],
+        ':zone_type' => $item['zone']['type'],
+        ':zone_level' => $item['zone']['level'] ?? null,
+        ':zone_bay' => $item['zone']['bay'] ?? null,
+        ':zone_x' => $item['zone']['x'] ?? null,
+        ':zone_z' => $item['zone']['z'] ?? null,
+    ]);
+
+    return true;
+}
+
+/** Delete one item. Returns false when the id is unknown. */
+function delete_item(PDO $pdo, string $id): bool
+{
+    $stmt = $pdo->prepare('DELETE FROM items WHERE id = ?');
+    $stmt->execute([$id]);
+
+    return $stmt->rowCount() > 0;
 }

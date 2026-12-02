@@ -46,8 +46,11 @@
   ];
 
   // Storage: served over http(s), the register reads and writes the MySQL database through
-  // the PHP API (api/items.php). Opened straight from disk, additions stay in this browser only.
+  // the PHP API (api/items.php). Opened straight from disk, additions, edits and deletions
+  // are kept as a small patch in this browser's localStorage.
   var STORED_KEY = 'dkim-inventory-items-v1';
+  var EDITS_KEY = 'dkim-inventory-edits-v1';
+  var DELETED_KEY = 'dkim-inventory-deleted-v1';
   var serverItems = null;
 
   function hasServer() {
@@ -60,23 +63,105 @@
       .catch(function () { return null; });
   }
 
+  function readLocalList(key) {
+    try {
+      var list = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function readLocalEdits() {
+    try {
+      var edits = JSON.parse(localStorage.getItem(EDITS_KEY) || '{}');
+      return edits && typeof edits === 'object' && !Array.isArray(edits) ? edits : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
   function saveLocal(item) {
     try {
-      var list = JSON.parse(localStorage.getItem(STORED_KEY) || '[]');
-      if (!Array.isArray(list)) { list = []; }
+      var list = readLocalList(STORED_KEY);
       list.push(item);
       localStorage.setItem(STORED_KEY, JSON.stringify(list));
     } catch (e) { /* storage unavailable; the item stays for this session */ }
   }
 
+  function updateLocal(item) {
+    try {
+      localStorage.setItem(STORED_KEY, JSON.stringify(readLocalList(STORED_KEY).filter(function (x) {
+        return x.id !== item.id;
+      })));
+
+      var edits = readLocalEdits();
+      edits[item.id] = item;
+      localStorage.setItem(EDITS_KEY, JSON.stringify(edits));
+
+      localStorage.setItem(DELETED_KEY, JSON.stringify(readLocalList(DELETED_KEY).filter(function (id) {
+        return id !== item.id;
+      })));
+    } catch (e) { /* storage unavailable; the change stays for this session */ }
+  }
+
+  function deleteLocal(item) {
+    try {
+      localStorage.setItem(STORED_KEY, JSON.stringify(readLocalList(STORED_KEY).filter(function (x) {
+        return x.id !== item.id;
+      })));
+
+      var edits = readLocalEdits();
+      delete edits[item.id];
+      localStorage.setItem(EDITS_KEY, JSON.stringify(edits));
+
+      var deleted = readLocalList(DELETED_KEY);
+      if (deleted.indexOf(item.id) === -1) { deleted.push(item.id); }
+      localStorage.setItem(DELETED_KEY, JSON.stringify(deleted));
+    } catch (e) { /* storage unavailable; the change stays for this session */ }
+  }
+
+  // Seed items, locally added items, edits and deletions, merged into one register.
+  function applyLocalState(baseItems) {
+    var deleted = readLocalList(DELETED_KEY);
+    var edits = readLocalEdits();
+    var seen = {};
+    var merged = [];
+
+    baseItems.concat(readLocalList(STORED_KEY)).forEach(function (item) {
+      if (seen[item.id] || deleted.indexOf(item.id) !== -1) { return; }
+      seen[item.id] = true;
+      merged.push(edits[item.id] || item);
+    });
+
+    Object.keys(edits).forEach(function (id) {
+      if (!seen[id] && deleted.indexOf(id) === -1) {
+        seen[id] = true;
+        merged.push(edits[id]);
+      }
+    });
+
+    return merged;
+  }
+
+  function toPayload(item) {
+    return {
+      id: item.id,
+      room: item.room,
+      name: item.name,
+      qty: item.qty,
+      authorizer: item.authorizer,
+      project: item.project,
+      zone: item.zone
+    };
+  }
+
   function storeItem(item) {
     if (serverItems) {
-      var payload = JSON.parse(JSON.stringify(item));
-      delete payload.locLabel;
       return fetch('api/items.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(toPayload(item))
       }).then(function (res) {
         if (!res.ok) { throw new Error('HTTP ' + res.status); }
         return 'db';
@@ -89,12 +174,62 @@
     return Promise.resolve('local');
   }
 
+  function updateStoredItem(item) {
+    if (serverItems) {
+      return fetch('api/items.php?id=' + encodeURIComponent(item.id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(toPayload(item))
+      }).then(function (res) {
+        if (!res.ok) { throw new Error('HTTP ' + res.status); }
+        return 'db';
+      }).catch(function () {
+        updateLocal(item);
+        return 'local';
+      });
+    }
+    updateLocal(item);
+    return Promise.resolve('local');
+  }
+
+  function deleteStoredItem(item) {
+    if (serverItems) {
+      return fetch('api/items.php?id=' + encodeURIComponent(item.id), {
+        method: 'DELETE'
+      }).then(function (res) {
+        if (!res.ok) { throw new Error('HTTP ' + res.status); }
+        return 'db';
+      }).catch(function () {
+        deleteLocal(item);
+        return 'local';
+      });
+    }
+    deleteLocal(item);
+    return Promise.resolve('local');
+  }
+
   function round1(n) {
     return Math.round(n * 10) / 10;
   }
 
   function formatSize(room) {
     return room.w + ' × ' + room.l + ' × ' + room.h + NBSP + 'm';
+  }
+
+  // Recompute each row's human location label ("A2", "Table", "W1") from its zone.
+  function labelItems(items) {
+    var floorNo = 0;
+    items.forEach(function (item) {
+      if (!item.zone) { return; }
+      if (item.zone.type === 'cabinet') {
+        item.locLabel = item.zone.level + item.zone.bay;
+      } else if (item.zone.type === 'table') {
+        item.locLabel = 'Table';
+      } else {
+        floorNo += 1;
+        item.locLabel = 'W' + floorNo;
+      }
+    });
   }
 
   // The 2D plan: walls with their openings, door swings, the garage line and the cabinet footprint.
@@ -399,7 +534,8 @@
     var body = stock.querySelector('[data-stock-body]');
     var table = stock.querySelector('.stock__table');
     var empty = stock.querySelector('[data-stock-empty]');
-    var box = stock.closest('[data-room]').querySelector('.viewer__box');
+    var roomEl = stock.closest('[data-room]');
+    var box = roomEl ? roomEl.querySelector('.viewer__box') : null;
     if (!body) { return; }
     body.textContent = '';
 
@@ -436,7 +572,6 @@
       btn.setAttribute('aria-label', 'Show ' + item.name + ' on the model');
       btn.addEventListener('click', function () {
         if (!box) { return; }
-        var roomEl = stock.closest('[data-room]');
         if (roomEl && roomEl._setView) { roomEl._setView('3d'); }
         var wasPressed = btn.getAttribute('aria-pressed') === 'true';
         box.querySelectorAll('[data-item-ids]').forEach(function (mark) {
@@ -455,24 +590,67 @@
       });
       locCell.appendChild(btn);
 
+      var actionsCell = cell('', 'stock__actions');
+
+      var editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'textbtn';
+      editBtn.textContent = 'Edit';
+      editBtn.setAttribute('aria-label', 'Edit ' + item.name);
+      editBtn.addEventListener('click', function () {
+        if (roomEl && roomEl._edit) { roomEl._edit.begin(item); }
+      });
+      actionsCell.appendChild(editBtn);
+
+      var deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'textbtn stock__delete';
+      deleteBtn.textContent = 'Delete';
+      deleteBtn.setAttribute('aria-label', 'Delete ' + item.name);
+      deleteBtn.addEventListener('click', function () {
+        if (!window.confirm('Delete "' + item.name + '" from the register?')) { return; }
+
+        if (roomEl && roomEl._edit && roomEl._edit.id() === item.id) { roomEl._edit.cancel(); }
+
+        var index = ITEMS.indexOf(item);
+        if (index !== -1) { ITEMS.splice(index, 1); }
+        var roomIndex = items.indexOf(item);
+        if (roomIndex !== -1) { items.splice(roomIndex, 1); }
+
+        labelItems(items);
+        deleteStoredItem(item);
+        buildStock(stock, items);
+        if (box) { syncLocators(box, ROOMS[roomEl.dataset.room], items); }
+        if (searchApply) { searchApply(); }
+      });
+      actionsCell.appendChild(deleteBtn);
+
       body.appendChild(tr);
     });
   }
 
-  // Add-item form: updates the register, the 3D locators and this browser's stored list.
+  // Add-item form: also switches into edit mode for an existing row.
   function setupAddForm(el, room, roomItems) {
     var form = el.querySelector('.add__form');
-    if (!form) { return; }
+    if (!form) { return null; }
 
+    var details = form.closest('details');
     var nameInput = form.querySelector('#add-name');
     var qtyInput = form.querySelector('#add-qty');
     var authorizerInput = form.querySelector('#add-authorizer');
     var locationSelect = form.querySelector('#add-location');
     var projectBox = form.querySelector('#add-is-project');
     var projectNoInput = form.querySelector('#add-project');
+    var submitBtn = form.querySelector('.add__submit');
+    var cancelBtn = form.querySelector('[data-add-cancel]');
     var help = form.querySelector('.add__help');
-    if (serverItems) { help.textContent = 'Saved to the inventory_management database.'; }
     var box = el.querySelector('.viewer__box');
+
+    if (serverItems) { help.textContent = 'Saved to the inventory_management database.'; }
+    var defaultHelp = help.textContent;
+
+    var editingId = null;
+    var editingZone = null;
 
     if (room.cabinet) {
       room.cabinet.levels.forEach(function (level) {
@@ -501,6 +679,53 @@
       if (!projectBox.checked) { projectNoInput.value = ''; }
     });
 
+    function stopEditing() {
+      editingId = null;
+      editingZone = null;
+      if (submitBtn) { submitBtn.textContent = 'Add item'; }
+      if (cancelBtn) { cancelBtn.hidden = true; }
+    }
+
+    function cancelEdit() {
+      stopEditing();
+      form.reset();
+      projectNoInput.disabled = true;
+      help.textContent = defaultHelp;
+    }
+
+    function beginEdit(item) {
+      editingId = item.id;
+      editingZone = item.zone;
+
+      nameInput.value = item.name;
+      qtyInput.value = String(item.qty);
+      authorizerInput.value = item.authorizer;
+      projectBox.checked = Boolean(item.project);
+      projectNoInput.value = item.project || '';
+      projectNoInput.disabled = !item.project;
+
+      if (item.zone.type === 'cabinet') {
+        locationSelect.value = item.zone.level + item.zone.bay;
+      } else if (item.zone.type === 'table') {
+        locationSelect.value = 'Table';
+      } else {
+        locationSelect.value = 'floor';
+      }
+
+      if (submitBtn) { submitBtn.textContent = 'Save changes'; }
+      if (cancelBtn) { cancelBtn.hidden = false; }
+      if (details) { details.open = true; }
+      help.textContent = 'Editing “' + item.name + '”. Save to update the register.';
+      nameInput.focus();
+    }
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        cancelEdit();
+        help.textContent = 'Edit cancelled.';
+      });
+    }
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
 
@@ -517,39 +742,47 @@
 
       var chosen = locationSelect.value;
       var zone;
-      var locLabel;
       if (chosen === 'Table') {
         zone = { type: 'table' };
-        locLabel = 'Table';
       } else if (chosen === 'floor') {
-        var placed = ITEMS.filter(function (item) {
-          return item.room === el.dataset.room && item.zone.type === 'floor';
-        }).length;
-        zone = {
-          type: 'floor',
-          x: 1.2 + (placed % 3) * 1.6,
-          z: 1.1 + Math.min(2, Math.floor(placed / 3)) * 1.5
-        };
-        locLabel = 'W' + (placed + 1);
+        if (editingId !== null && editingZone && editingZone.type === 'floor') {
+          zone = { type: 'floor', x: editingZone.x, z: editingZone.z };
+        } else {
+          var placed = ITEMS.filter(function (item) {
+            return item.room === el.dataset.room && item.zone.type === 'floor';
+          }).length;
+          zone = {
+            type: 'floor',
+            x: 1.2 + (placed % 3) * 1.6,
+            z: 1.1 + Math.min(2, Math.floor(placed / 3)) * 1.5
+          };
+        }
       } else {
         zone = { type: 'cabinet', level: chosen.charAt(0), bay: parseInt(chosen.slice(1), 10) };
-        locLabel = chosen;
       }
 
-      var item = {
-        id: 'u' + Date.now().toString(36),
-        room: el.dataset.room,
-        name: name,
-        qty: qty,
-        authorizer: authorizer,
-        project: isProject ? projectNo : null,
-        zone: zone,
-        locLabel: locLabel
-      };
+      var editing = null;
+      if (editingId !== null) {
+        roomItems.some(function (roomItem) {
+          if (roomItem.id === editingId) { editing = roomItem; return true; }
+          return false;
+        });
+      }
 
-      ITEMS.push(item);
-      roomItems.push(item);
+      var item = editing || { id: 'u' + Date.now().toString(36), room: el.dataset.room };
+      item.name = name;
+      item.qty = qty;
+      item.authorizer = authorizer;
+      item.project = isProject ? projectNo : null;
+      item.zone = zone;
 
+      if (!editing) {
+        ITEMS.push(item);
+        roomItems.push(item);
+      }
+
+      labelItems(roomItems);
+      stopEditing();
       form.reset();
       projectNoInput.disabled = true;
 
@@ -558,12 +791,21 @@
       if (box) { syncLocators(box, room, roomItems); }
       if (searchApply) { searchApply(); }
 
-      storeItem(item).then(function (where) {
-        help.textContent = where === 'db'
-          ? 'Added to the register. Saved to the database.'
-          : 'Added to the register. Saved in this browser only.';
+      var saved = editing ? updateStoredItem(item) : storeItem(item);
+      saved.then(function (where) {
+        if (editing) {
+          help.textContent = where === 'db'
+            ? 'Item updated in the database.'
+            : 'Item updated in this browser only.';
+        } else {
+          help.textContent = where === 'db'
+            ? 'Added to the register. Saved to the database.'
+            : 'Added to the register. Saved in this browser only.';
+        }
       });
     });
+
+    return { begin: beginEdit, cancel: cancelEdit, id: function () { return editingId; } };
   }
 
   // Switch between the 2D plan and the 3D model on a room page.
@@ -748,16 +990,13 @@
   }
 
   // The MySQL database, when the PHP API is reachable, is the source of truth; otherwise
-  // the built-in seed plus this browser's saved additions apply.
+  // the built-in seed plus this browser's saved additions, edits and deletions apply.
   var fromServer = hasServer() ? await loadServerItems() : null;
   if (Array.isArray(fromServer)) {
     serverItems = fromServer;
     ITEMS = fromServer;
   } else {
-    try {
-      var storedItems = JSON.parse(localStorage.getItem(STORED_KEY) || '[]');
-      if (Array.isArray(storedItems)) { ITEMS = ITEMS.concat(storedItems); }
-    } catch (e) { /* keep the seed data */ }
+    ITEMS = applyLocalState(ITEMS);
   }
 
   document.querySelectorAll('[data-room]').forEach(function (el) {
@@ -765,17 +1004,7 @@
     if (!room) { return; }
 
     var roomItems = ITEMS.filter(function (item) { return item.room === el.dataset.room; });
-    var floorNo = 0;
-    roomItems.forEach(function (item) {
-      if (item.zone.type === 'cabinet') {
-        item.locLabel = item.zone.level + item.zone.bay;
-      } else if (item.zone.type === 'table') {
-        item.locLabel = 'Table';
-      } else {
-        floorNo += 1;
-        item.locLabel = 'W' + floorNo;
-      }
-    });
+    labelItems(roomItems);
 
     var count = el.querySelector('[data-count]');
     if (count) { count.textContent = roomItems.length + (roomItems.length === 1 ? ' item' : ' items'); }
@@ -836,7 +1065,7 @@
     var stock = el.querySelector('.stock');
     if (stock) { buildStock(stock, roomItems); }
 
-    setupAddForm(el, room, roomItems);
+    el._edit = setupAddForm(el, room, roomItems);
   });
 
   // One search bar per page: spaces on the home register, items on a room page.

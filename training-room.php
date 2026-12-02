@@ -110,6 +110,7 @@
           </div>
           <div class="add__foot">
             <button class="add__submit" type="submit">Add item</button>
+            <button class="textbtn" type="button" data-add-cancel hidden>Cancel edit</button>
             <p class="add__help" role="status">Saved to the shared stock register.</p>
           </div>
         </form>
@@ -122,6 +123,7 @@
             <th scope="col">Authorizer</th>
             <th scope="col">Project</th>
             <th scope="col">Location</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody data-stock-body></tbody>
