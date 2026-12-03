@@ -1326,9 +1326,147 @@
     searchApply = apply;
   })();
 
+  // Home-page dashboard: totals from the loaded register and, for signed-in
+  // admins, the latest movements.
+  function renderDashboard() {
+    var lines = document.querySelector('[data-dash-lines]');
+    if (!lines) { return; }
+
+    var units = 0;
+    var files = 0;
+    var counts = { in_stock: 0, in_use: 0, to_label: 0 };
+    var rooms = {
+      warehouse: { lines: 0, units: 0 },
+      training: { lines: 0, units: 0 }
+    };
+
+    ITEMS.forEach(function (item) {
+      var status = STATUS_LABELS[item.status] ? item.status : 'in_stock';
+      var qty = Number(item.qty) || 0;
+
+      units += qty;
+      counts[status] += 1;
+      if (item.attachment && item.attachment.path) { files += 1; }
+      if (item.room === 'warehouse' || item.room === 'training') {
+        rooms[item.room].lines += 1;
+        rooms[item.room].units += qty;
+      }
+    });
+
+    function set(selector, value) {
+      var el = document.querySelector(selector);
+      if (el) { el.textContent = value; }
+    }
+
+    set('[data-dash-lines]', String(ITEMS.length));
+    set('[data-dash-units]', String(units));
+    set('[data-dash-attention]', String(counts.in_use + counts.to_label));
+    set('[data-dash-files]', String(files));
+    set('[data-dash-in-stock]', String(counts.in_stock));
+    set('[data-dash-in-use]', String(counts.in_use));
+    set('[data-dash-to-label]', String(counts.to_label));
+    set('[data-dash-warehouse]', rooms.warehouse.lines + ' lines · ' + rooms.warehouse.units + ' units');
+    set('[data-dash-training]', rooms.training.lines + ' lines · ' + rooms.training.units + ' units');
+
+    ['in_stock', 'in_use', 'to_label'].forEach(function (status) {
+      var bar = document.querySelector('[data-dash-bar-' + status.replace(/_/g, '-') + ']');
+      if (!bar) { return; }
+      var share = ITEMS.length ? Math.round((counts[status] / ITEMS.length) * 100) : 0;
+      bar.style.width = share + '%';
+    });
+  }
+
+  function loadDashboardActivity() {
+    var box = document.querySelector('[data-dash-activity]');
+    if (!box) { return; }
+
+    box.textContent = '';
+
+    function note(text) {
+      var p = document.createElement('p');
+      p.className = 'dash__note';
+      p.textContent = text;
+      box.appendChild(p);
+      return p;
+    }
+
+    if (!hasServer()) {
+      note('Movement history needs the shared server.');
+      return;
+    }
+
+    if (!admin) {
+      var signIn = note('Sign in as Admin to see recent stock movements. ');
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'textbtn';
+      button.textContent = 'Sign in';
+      button.addEventListener('click', function () {
+        var toggle = document.getElementById('admin-toggle');
+        if (toggle) { toggle.click(); }
+      });
+      signIn.appendChild(button);
+      return;
+    }
+
+    note('Loading movements…');
+
+    fetch('api/movements.php?limit=6', { headers: { Accept: 'application/json' } })
+      .then(function (res) { return res.ok ? res.json() : []; })
+      .then(function (list) {
+        box.textContent = '';
+        if (!Array.isArray(list) || !list.length) {
+          note('No movements recorded yet.');
+          return;
+        }
+
+        list.forEach(function (movement) {
+          var row = document.createElement('div');
+          row.className = 'dash-movement';
+
+          var delta = document.createElement('span');
+          delta.className = 'movement__delta ' + (movement.delta >= 0 ? 'movement__delta--in' : 'movement__delta--out');
+          delta.textContent = (movement.delta > 0 ? '+' : '') + movement.delta;
+
+          var body = document.createElement('span');
+          var item = ITEMS.filter(function (entry) { return entry.id === movement.item_id; })[0];
+
+          if (item) {
+            var link = document.createElement('a');
+            link.className = 'dash-movement__name';
+            link.href = item.room === 'training' ? 'training-room.php' : 'warehouse.php';
+            link.textContent = item.name;
+            body.appendChild(link);
+          } else {
+            var name = document.createElement('span');
+            name.className = 'dash-movement__name';
+            name.textContent = movement.item_id;
+            body.appendChild(name);
+          }
+
+          var meta = document.createElement('span');
+          meta.className = 'dash-movement__meta';
+          var when = new Date(String(movement.created_at || '').replace(' ', 'T'));
+          var parts = [statusLabel(movement.status), movement.authorizer];
+          if (!isNaN(when.getTime())) { parts.push(when.toLocaleDateString()); }
+          if (movement.note) { parts.push(movement.note); }
+          meta.textContent = parts.join(' · ');
+          body.appendChild(meta);
+
+          row.appendChild(delta);
+          row.appendChild(body);
+          box.appendChild(row);
+        });
+      })
+      .catch(function () {
+        box.textContent = '';
+        note('Could not load movements.');
+      });
+  }
+
   // Stock movements: change quantity, set status and review recent history.
   function setupMovementDialog() {
-    if (!admin || !serverItems) { return null; }
+    if (!admin || !serverItems || !document.querySelector('[data-room]')) { return null; }
 
     var dialog = document.createElement('dialog');
     dialog.className = 'admin-dialog move-dialog';
@@ -1621,6 +1759,8 @@
     });
   }
 
+  renderDashboard();
+  loadDashboardActivity();
   movementDialog = setupMovementDialog();
   setupAdmin();
 })();

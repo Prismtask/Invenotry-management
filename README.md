@@ -11,7 +11,8 @@ XAMPP with Apache, PHP 8.1 or later and MySQL/MariaDB.
 
 1. Start Apache and MySQL from the XAMPP Control Panel.
 2. Run the one-time installer, either:
-   - open <http://localhost/Invenotry%20management/install.php>, or
+   - sign in as admin on the site, then open
+     <http://localhost/Invenotry%20management/install.php>, or
    - run `C:\xampp\php\php.exe install.php` from this folder.
 3. Open <http://localhost/Invenotry%20management/>.
 
@@ -117,11 +118,17 @@ GitHub Pages cannot run PHP or MySQL, so the live site needs a PHP host
 4. Push to `main`. `.github/workflows/deploy.yml` lints every PHP file and syncs
    the project over FTP. `config.local.php` is excluded, so the copy on the
    server is never uploaded over or deleted.
-5. Open `install.php` once on the live domain to seed the starter items.
+5. Seed the starter items once, either by signing in as admin and opening
+   `install.php`, or from a terminal with `php install.php`.
+
+For the office Ubuntu server (LAN access plus Tailscale for the maintainer),
+follow `docs/runbook.md` instead — it covers packages, permissions, firewall,
+backups and handover.
 
 ## How it works
 
-- `index.php`, `warehouse.php`, `training-room.php` — the pages.
+- `index.php` — home page with the register dashboard (totals, status breakdown, room totals and recent movements for admins).
+- `warehouse.php`, `training-room.php` — the room pages.
 - `app.js` — the register table, 2D plan, 3D model, add/edit form and admin sign-in.
 - `api/items.php` — JSON API: `GET` lists items (public), `POST` adds one, `PUT ?id=` updates one, `DELETE ?id=` removes one (all writes need an admin session).
 - `api/movements.php` — stock movement history and quantity/status changes (admin session required).
