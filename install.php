@@ -3,8 +3,19 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/lib/items.php';
+require_once __DIR__ . '/lib/auth.php';
 
 header('Content-Type: text/plain; charset=utf-8');
+
+// Seeding through a browser needs an admin session, so a stranger cannot
+// trigger writes on the live site. The CLI is always allowed so a fresh
+// server can be seeded before anyone has signed in.
+if (PHP_SAPI !== 'cli' && !is_admin()) {
+    http_response_code(403);
+    echo "Admin sign-in required. Sign in on the site first, or run from a terminal:\n";
+    echo "  php install.php\n";
+    exit;
+}
 
 // The 12 starter records that used to live in items.json.
 $seed = [

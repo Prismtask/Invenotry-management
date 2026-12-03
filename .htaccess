@@ -1,0 +1,16 @@
+# Apache 2.4 rules for both XAMPP and the office Ubuntu server.
+
+Options -Indexes
+DirectoryIndex index.php
+
+# Block dotfiles (.git, .htaccess, editors) but leave ACME challenges alone.
+<FilesMatch "^\.(?!well-known)">
+    Require all denied
+</FilesMatch>
+
+# Documentation and SQL exports ship with the code but must not be
+# downloadable. live-dump.sql is git-ignored, yet a stray copy on the server
+# would still be exposed without this rule.
+<FilesMatch "\.(sql|md|log|ini|env|bak|dist)$">
+    Require all denied
+</FilesMatch>
