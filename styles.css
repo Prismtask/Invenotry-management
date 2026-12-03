@@ -278,6 +278,12 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 .stock__loc { white-space: nowrap; }
 .stock__att { white-space: nowrap; }
 .stock__attlink { text-decoration-thickness: 1px; }
+.stock__statuscell { white-space: nowrap; }
+.stock__status { display: inline-flex; align-items: center; gap: var(--space-2xs); font: 500 var(--text-xs)/1.2 var(--font-outlier); text-transform: uppercase; letter-spacing: 0.04em; }
+.stock__status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.stock__status--in_stock { color: oklch(78% 0.13 150); }
+.stock__status--in_use { color: oklch(80% 0.13 85); }
+.stock__status--to_label { color: oklch(76% 0.16 35); }
 .stock__actions { white-space: nowrap; }
 .stock__actions .textbtn + .textbtn { margin-left: var(--space-md); }
 .stock__delete:hover { color: var(--color-error); }
@@ -348,6 +354,18 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 .admin-dialog__text { font-size: var(--text-sm); color: var(--color-ink-2); }
 .admin-dialog__help { min-height: 1lh; font-size: var(--text-sm); color: var(--color-muted); }
 .admin-dialog__actions { display: flex; align-items: center; gap: var(--space-lg); }
+
+/* Stock movement dialog */
+.move-dialog { width: min(32rem, calc(100vw - 2 * var(--space-lg))); }
+.move-dialog__current { font: 500 var(--text-sm)/1.4 var(--font-body); color: var(--color-ink-2); }
+.move-dialog__hint { font-size: var(--text-xs); color: var(--color-muted); }
+.move-dialog__delete { color: oklch(76% 0.16 35); }
+.move-dialog__history { display: grid; gap: var(--space-2xs); border-top: 1px solid var(--color-rule); padding-top: var(--space-sm); max-height: 13rem; overflow: auto; }
+.move-dialog__history h3 { font-size: var(--text-sm); }
+.movement { display: grid; grid-template-columns: 4ch minmax(0, 1fr) auto; gap: var(--space-sm); align-items: baseline; font: 400 var(--text-xs)/1.35 var(--font-body); color: var(--color-ink-2); }
+.movement__delta { font-family: var(--font-outlier); text-align: right; color: var(--color-ink); }
+.movement__delta--in { color: oklch(78% 0.13 150); }
+.movement__delta--out { color: oklch(76% 0.16 35); }
 
 @media (max-width: 76rem) {
   .register { grid-template-columns: minmax(0, 1fr); }

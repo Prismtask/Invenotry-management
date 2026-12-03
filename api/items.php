@@ -5,6 +5,7 @@ require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../lib/auth.php';
 require_once __DIR__ . '/../lib/http.php';
 require_once __DIR__ . '/../lib/uploads.php';
+require_once __DIR__ . '/../lib/movements.php';
 require_once __DIR__ . '/../lib/items.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -76,8 +77,21 @@ try {
         }
 
         $oldAttachment = fetch_attachment_path($pdo, $id);
+        $oldState = fetch_item_qty_status($pdo, $id);
         if (!update_item($pdo, $item)) {
             send_json(404, ['error' => 'Item not found.']);
+        }
+
+        // A direct quantity edit still belongs in the movement ledger.
+        if ($oldState !== null && $oldState['qty'] !== (int) $item['qty']) {
+            log_movement(
+                $pdo,
+                $id,
+                (int) $item['qty'] - $oldState['qty'],
+                $oldState['status'],
+                'Edited in the register',
+                $item['authorizer']
+            );
         }
 
         // Replace or remove the stored file when the attachment changed.

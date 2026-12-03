@@ -132,6 +132,7 @@
           <tr>
             <th scope="col">Item</th>
             <th scope="col" class="num">Qty</th>
+            <th scope="col">Status</th>
             <th scope="col">Authorizer</th>
             <th scope="col">Project</th>
             <th scope="col">Attachment</th>

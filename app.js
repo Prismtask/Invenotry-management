@@ -54,6 +54,7 @@
   var serverItems = null;
   var admin = false;
   var adminConfigured = true;
+  var movementDialog = null;
 
   function hasServer() {
     return location.protocol === 'http:' || location.protocol === 'https:';
@@ -257,6 +258,12 @@
 
   function formatSize(room) {
     return room.w + ' × ' + room.l + ' × ' + room.h + NBSP + 'm';
+  }
+
+  var STATUS_LABELS = { in_stock: 'In stock', in_use: 'In use', to_label: 'To label' };
+
+  function statusLabel(status) {
+    return STATUS_LABELS[status] || STATUS_LABELS.in_stock;
   }
 
   // Recompute each row's human location label ("A2", "Table", "W1") from its zone.
@@ -573,6 +580,30 @@
   }
 
   // Stock register table; the location button highlights that line's spot in the 3D view.
+  // Remove one row from the register, its locator and the database/local patch.
+  function removeItemFromRegister(item, roomItems, el) {
+    if (el && el._edit && el._edit.id() === item.id) { el._edit.cancel(); }
+
+    var index = ITEMS.indexOf(item);
+    if (index !== -1) { ITEMS.splice(index, 1); }
+    var roomIndex = roomItems.indexOf(item);
+    if (roomIndex !== -1) { roomItems.splice(roomIndex, 1); }
+
+    labelItems(roomItems);
+    deleteStoredItem(item).then(function (where) {
+      if (where === 'auth') {
+        window.alert('Your admin session expired. Sign in and delete again.');
+        location.reload();
+      }
+    });
+
+    var stock = el ? el.querySelector('.stock') : null;
+    if (stock) { buildStock(stock, roomItems); }
+    var box = el ? el.querySelector('.viewer__box') : null;
+    if (box) { syncLocators(box, ROOMS[el.dataset.room], roomItems); }
+    if (searchApply) { searchApply(); }
+  }
+
   function buildStock(stock, items) {
     var body = stock.querySelector('[data-stock-body]');
     var table = stock.querySelector('.stock__table');
@@ -603,6 +634,13 @@
 
       cell(item.name);
       cell(String(item.qty), 'num');
+
+      var statusCell = cell('', 'stock__statuscell');
+      var statusBadge = document.createElement('span');
+      statusBadge.className = 'stock__status stock__status--' + (STATUS_LABELS[item.status] ? item.status : 'in_stock');
+      statusBadge.textContent = statusLabel(item.status);
+      statusCell.appendChild(statusBadge);
+
       cell(item.authorizer);
       cell(item.project || 'None', 'stock__proj');
 
@@ -651,6 +689,16 @@
       if (admin) {
         var actionsCell = cell('', 'stock__actions');
 
+        var stockBtn = document.createElement('button');
+        stockBtn.type = 'button';
+        stockBtn.className = 'textbtn';
+        stockBtn.textContent = 'Stock';
+        stockBtn.setAttribute('aria-label', 'Record a stock movement for ' + item.name);
+        stockBtn.addEventListener('click', function () {
+          if (movementDialog) { movementDialog.open(item, items, roomEl); }
+        });
+        actionsCell.appendChild(stockBtn);
+
         var editBtn = document.createElement('button');
         editBtn.type = 'button';
         editBtn.className = 'textbtn';
@@ -667,25 +715,8 @@
         deleteBtn.textContent = 'Delete';
         deleteBtn.setAttribute('aria-label', 'Delete ' + item.name);
         deleteBtn.addEventListener('click', function () {
-          if (!window.confirm('Delete "' + item.name + '" from the register?')) { return; }
-
-          if (roomEl && roomEl._edit && roomEl._edit.id() === item.id) { roomEl._edit.cancel(); }
-
-          var index = ITEMS.indexOf(item);
-          if (index !== -1) { ITEMS.splice(index, 1); }
-          var roomIndex = items.indexOf(item);
-          if (roomIndex !== -1) { items.splice(roomIndex, 1); }
-
-          labelItems(items);
-          deleteStoredItem(item).then(function (where) {
-            if (where === 'auth') {
-              window.alert('Your admin session expired. Sign in and delete again.');
-              location.reload();
-            }
-          });
-          buildStock(stock, items);
-          if (box) { syncLocators(box, ROOMS[roomEl.dataset.room], items); }
-          if (searchApply) { searchApply(); }
+          if (!window.confirm('Delete "' + item.name + '" from the register? Its movement history is removed too.')) { return; }
+          removeItemFromRegister(item, items, roomEl);
         });
         actionsCell.appendChild(deleteBtn);
       }
@@ -1295,6 +1326,225 @@
     searchApply = apply;
   })();
 
+  // Stock movements: change quantity, set status and review recent history.
+  function setupMovementDialog() {
+    if (!admin || !serverItems) { return null; }
+
+    var dialog = document.createElement('dialog');
+    dialog.className = 'admin-dialog move-dialog';
+    dialog.innerHTML = [
+      '<form class="admin-dialog__form" novalidate>',
+      '  <h2>Stock movement</h2>',
+      '  <p class="move-dialog__current" data-move-current></p>',
+      '  <div class="field"><label for="move-direction">Movement</label>',
+      '    <select id="move-direction" data-move-direction>',
+      '      <option value="out">Stock out (−)</option>',
+      '      <option value="in">Stock in (+)</option>',
+      '      <option value="status">Status change only</option>',
+      '    </select>',
+      '  </div>',
+      '  <div class="field"><label for="move-qty">Quantity</label>',
+      '    <input id="move-qty" type="number" inputmode="numeric" min="1" step="1" value="1" data-move-qty>',
+      '  </div>',
+      '  <div class="field"><label for="move-status">Status after</label>',
+      '    <select id="move-status" data-move-status>',
+      '      <option value="in_stock">In stock</option>',
+      '      <option value="in_use">In use</option>',
+      '      <option value="to_label">To label</option>',
+      '    </select>',
+      '  </div>',
+      '  <div class="field"><label for="move-authorizer">Authorizer</label>',
+      '    <input id="move-authorizer" type="text" autocomplete="name" data-move-authorizer>',
+      '  </div>',
+      '  <div class="field field--wide"><label for="move-note">Note</label>',
+      '    <input id="move-note" type="text" maxlength="255" autocomplete="off" data-move-note>',
+      '  </div>',
+      '  <p class="move-dialog__hint">Use “To label” when a used item stays on the register for a physical tag. Delete removes it instead.</p>',
+      '  <p class="admin-dialog__help" role="status" data-move-help></p>',
+      '  <div class="admin-dialog__actions">',
+      '    <button class="add__submit" type="submit">Save movement</button>',
+      '    <button class="textbtn" type="button" data-move-cancel>Cancel</button>',
+      '    <button class="textbtn move-dialog__delete" type="button" data-move-delete>Delete item</button>',
+      '  </div>',
+      '  <div class="move-dialog__history" data-move-history></div>',
+      '</form>'
+    ].join('');
+    document.body.appendChild(dialog);
+
+    var form = dialog.querySelector('form');
+    var current = dialog.querySelector('[data-move-current]');
+    var direction = dialog.querySelector('[data-move-direction]');
+    var qtyInput = dialog.querySelector('[data-move-qty]');
+    var statusSelect = dialog.querySelector('[data-move-status]');
+    var authorizerInput = dialog.querySelector('[data-move-authorizer]');
+    var noteInput = dialog.querySelector('[data-move-note]');
+    var help = dialog.querySelector('[data-move-help]');
+    var history = dialog.querySelector('[data-move-history]');
+    var cancel = dialog.querySelector('[data-move-cancel]');
+    var deleteBtn = dialog.querySelector('[data-move-delete]');
+    var submit = form.querySelector('.add__submit');
+    var context = null;
+
+    function close() {
+      if (typeof dialog.close === 'function') { dialog.close(); }
+      else { dialog.removeAttribute('open'); }
+      context = null;
+    }
+
+    function renderHistory(list) {
+      history.textContent = '';
+      var title = document.createElement('h3');
+      title.textContent = 'Recent movements';
+      history.appendChild(title);
+
+      if (!list.length) {
+        var none = document.createElement('p');
+        none.className = 'move-dialog__hint';
+        none.textContent = 'No movements recorded yet.';
+        history.appendChild(none);
+        return;
+      }
+
+      list.forEach(function (movement) {
+        var row = document.createElement('div');
+        row.className = 'movement';
+
+        var delta = document.createElement('span');
+        delta.className = 'movement__delta ' + (movement.delta >= 0 ? 'movement__delta--in' : 'movement__delta--out');
+        delta.textContent = (movement.delta > 0 ? '+' : '') + movement.delta;
+
+        var meta = document.createElement('span');
+        var when = new Date(String(movement.created_at || '').replace(' ', 'T'));
+        var parts = [statusLabel(movement.status)];
+        if (!isNaN(when.getTime())) { parts.push(when.toLocaleString()); }
+        if (movement.note) { parts.push(movement.note); }
+        meta.textContent = parts.join(' · ');
+
+        var who = document.createElement('span');
+        who.textContent = movement.authorizer;
+
+        row.appendChild(delta);
+        row.appendChild(meta);
+        row.appendChild(who);
+        history.appendChild(row);
+      });
+    }
+
+    function loadHistory(itemId) {
+      history.textContent = '';
+      var loading = document.createElement('p');
+      loading.className = 'move-dialog__hint';
+      loading.textContent = 'Loading movements…';
+      history.appendChild(loading);
+
+      fetch('api/movements.php?item_id=' + encodeURIComponent(itemId) + '&limit=10', { headers: { Accept: 'application/json' } })
+        .then(function (res) { return res.ok ? res.json() : []; })
+        .then(function (list) { renderHistory(Array.isArray(list) ? list : []); })
+        .catch(function () { renderHistory([]); });
+    }
+
+    function open(item, roomItems, el) {
+      context = { item: item, roomItems: roomItems, el: el };
+      current.textContent = item.name + ' · ' + item.qty + ' on register · ' + statusLabel(item.status);
+      direction.value = 'out';
+      qtyInput.value = '1';
+      qtyInput.disabled = false;
+      statusSelect.value = STATUS_LABELS[item.status] ? item.status : 'in_stock';
+      authorizerInput.value = item.authorizer || '';
+      noteInput.value = '';
+      help.textContent = '';
+      loadHistory(item.id);
+
+      if (typeof dialog.showModal === 'function') { dialog.showModal(); }
+      else { dialog.setAttribute('open', ''); }
+      qtyInput.focus();
+    }
+
+    direction.addEventListener('change', function () {
+      var statusOnly = direction.value === 'status';
+      qtyInput.disabled = statusOnly;
+      if (statusOnly) { qtyInput.value = '1'; }
+    });
+
+    cancel.addEventListener('click', close);
+
+    deleteBtn.addEventListener('click', function () {
+      if (!context) { return; }
+      if (!window.confirm('Delete "' + context.item.name + '" from the register? Its movement history is removed too.')) { return; }
+
+      var target = context;
+      close();
+      removeItemFromRegister(target.item, target.roomItems, target.el);
+    });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!context) { return; }
+
+      var qty = parseInt(qtyInput.value, 10);
+      var delta = 0;
+      if (direction.value === 'in') { delta = qty; }
+      else if (direction.value === 'out') { delta = -qty; }
+
+      if (direction.value !== 'status' && !(qty >= 1)) {
+        help.textContent = 'Quantity has to be 1 or more.';
+        qtyInput.focus();
+        return;
+      }
+
+      if (direction.value === 'status' && statusSelect.value === (context.item.status || 'in_stock')) {
+        help.textContent = 'Choose a different status.';
+        statusSelect.focus();
+        return;
+      }
+
+      if (submit) { submit.disabled = true; }
+      help.textContent = 'Saving…';
+
+      fetch('api/movements.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          item_id: context.item.id,
+          delta: delta,
+          status: statusSelect.value,
+          authorizer: authorizerInput.value.trim(),
+          note: noteInput.value.trim()
+        })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          return { ok: res.ok, status: res.status, body: body };
+        });
+      }).then(function (result) {
+        if (submit) { submit.disabled = false; }
+
+        if (result.status === 401) {
+          window.alert('Your admin session expired. Sign in and try again.');
+          location.reload();
+          return;
+        }
+        if (!result.ok) {
+          help.textContent = (result.body && result.body.error) || 'Could not save the movement.';
+          return;
+        }
+
+        context.item.qty = result.body.item.qty;
+        context.item.status = result.body.item.status;
+
+        var stock = context.el.querySelector('.stock');
+        if (stock) { buildStock(stock, context.roomItems); }
+        if (searchApply) { searchApply(); }
+
+        close();
+      }).catch(function () {
+        if (submit) { submit.disabled = false; }
+        help.textContent = 'Could not reach the server.';
+      });
+    });
+
+    return { open: open };
+  }
+
   // Admin button and passcode dialog: reveals or hides every write control.
   function setupAdmin() {
     var toggle = document.getElementById('admin-toggle');
@@ -1371,5 +1621,6 @@
     });
   }
 
+  movementDialog = setupMovementDialog();
   setupAdmin();
 })();

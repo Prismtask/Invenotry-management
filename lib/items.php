@@ -109,6 +109,7 @@ function fetch_items(PDO $pdo, ?string $room = null): array
             'room' => $row['room'],
             'name' => $row['name'],
             'qty' => (int) $row['qty'],
+            'status' => $row['status'] ?? 'in_stock',
             'authorizer' => $row['authorizer'],
             'project' => $row['project'],
             'zone' => $zone,
@@ -177,6 +178,18 @@ function fetch_attachment_path(PDO $pdo, string $id): ?string
     return is_string($path) && $path !== '' ? $path : null;
 }
 
+/** The quantity and status stored on one item, or null when it is missing. */
+function fetch_item_qty_status(PDO $pdo, string $id): ?array
+{
+    $stmt = $pdo->prepare('SELECT qty, status FROM items WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+
+    return $row === false
+        ? null
+        : ['qty' => (int) $row['qty'], 'status' => (string) $row['status']];
+}
+
 /**
  * Update one existing item's editable fields. The room is left untouched, so an
  * edit cannot move a line to another space. Returns false for an unknown id.
@@ -231,11 +244,16 @@ function update_item(PDO $pdo, array $item): bool
     return true;
 }
 
-/** Delete one item. Returns false when the id is unknown. */
+/** Delete one item and its movement history. Returns false when the id is unknown. */
 function delete_item(PDO $pdo, string $id): bool
 {
     $stmt = $pdo->prepare('DELETE FROM items WHERE id = ?');
     $stmt->execute([$id]);
+    if ($stmt->rowCount() === 0) {
+        return false;
+    }
 
-    return $stmt->rowCount() > 0;
+    $pdo->prepare('DELETE FROM movements WHERE item_id = ?')->execute([$id]);
+
+    return true;
 }

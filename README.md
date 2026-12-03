@@ -61,6 +61,27 @@ stay read-only. Sign in with the **Admin** button; five wrong passcodes lock
 the form for five minutes, and the session lasts until the browser closes or
 you sign out.
 
+## Stock movements and status
+
+Every quantity change is kept in a movement ledger. Signed-in admins can use the
+**Stock** button on a register row to:
+
+- add stock (`Stock in`) or remove stock (`Stock out`);
+- change the item status without changing the quantity;
+- review the ten most recent movements for that item.
+
+Items have one of three statuses:
+
+- **In stock** — available in its recorded location.
+- **In use** — issued and currently being used.
+- **To label** — used but retained on the register; it still needs a physical
+  label or tag.
+
+When a used item should leave the register instead, use **Delete item** in the
+same dialog. Deleting removes the row, its attachment and its movement history.
+Changing the quantity through the Edit form is also written to the ledger as
+“Edited in the register”.
+
 ## Attachments
 
 Each item can carry one optional attachment (photo or PDF). The file is optional
@@ -103,10 +124,12 @@ GitHub Pages cannot run PHP or MySQL, so the live site needs a PHP host
 - `index.php`, `warehouse.php`, `training-room.php` — the pages.
 - `app.js` — the register table, 2D plan, 3D model, add/edit form and admin sign-in.
 - `api/items.php` — JSON API: `GET` lists items (public), `POST` adds one, `PUT ?id=` updates one, `DELETE ?id=` removes one (all writes need an admin session).
+- `api/movements.php` — stock movement history and quantity/status changes (admin session required).
 - `api/attachment.php` — optional item attachment upload (admin session required).
 - `api/session.php` — admin sign-in state and passcode check.
 - `install.php` — one-time database seed.
 - `lib/items.php` — validation and SQL helpers.
+- `lib/movements.php` — movement ledger and item statuses.
 - `lib/auth.php`, `lib/http.php` — session auth and JSON request/response helpers.
 - `lib/uploads.php` — attachment storage, type/size checks and cleanup.
 
