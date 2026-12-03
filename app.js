@@ -816,6 +816,7 @@
       form.reset();
       projectNoInput.disabled = true;
       help.textContent = defaultHelp;
+      if (details) { details.open = false; }
     }
 
     function beginEdit(item) {
@@ -967,6 +968,7 @@
             help.textContent = where === 'db'
               ? 'Item updated in the database.'
               : 'Item updated in this browser only.';
+            if (details) { details.open = false; }
           } else {
             help.textContent = where === 'db'
               ? 'Added to the register. Saved to the database.'
@@ -1503,6 +1505,9 @@
       '  <div class="field"><label for="move-qty">Quantity</label>',
       '    <input id="move-qty" type="number" inputmode="numeric" min="1" step="1" value="1" data-move-qty>',
       '  </div>',
+      '  <div class="field" data-move-room-wrap hidden><label for="move-room">Room</label>',
+      '    <select id="move-room" data-move-room></select>',
+      '  </div>',
       '  <div class="field" data-move-destination-wrap hidden><label for="move-destination">Move to</label>',
       '    <select id="move-destination" data-move-destination></select>',
       '  </div>',
@@ -1537,6 +1542,8 @@
     var qtyInput = dialog.querySelector('[data-move-qty]');
     var statusWrap = dialog.querySelector('[data-move-status-wrap]');
     var statusSelect = dialog.querySelector('[data-move-status]');
+    var roomWrap = dialog.querySelector('[data-move-room-wrap]');
+    var roomSelect = dialog.querySelector('[data-move-room]');
     var destWrap = dialog.querySelector('[data-move-destination-wrap]');
     var destSelect = dialog.querySelector('[data-move-destination]');
     var authorizerInput = dialog.querySelector('[data-move-authorizer]');
@@ -1618,6 +1625,7 @@
       qtyInput.value = '1';
       qtyInput.disabled = false;
       statusWrap.hidden = false;
+      roomWrap.hidden = true;
       destWrap.hidden = true;
       if (submit) { submit.textContent = 'Save movement'; }
       statusSelect.value = STATUS_LABELS[item.status] ? item.status : 'in_stock';
@@ -1631,13 +1639,11 @@
       qtyInput.focus();
     }
 
-    function populateDestinations() {
-      if (!context) { return; }
-
-      var other = context.item.room === 'training' ? 'warehouse' : 'training';
+    function populateDestinations(roomKey) {
+      var room = roomKey || roomSelect.value || (context && context.item.room === 'training' ? 'warehouse' : 'training');
       destSelect.textContent = '';
 
-      if (other === 'warehouse') {
+      if (room === 'warehouse') {
         var floor = document.createElement('option');
         floor.value = 'floor';
         floor.textContent = 'Floor spot (placed automatically)';
@@ -1661,19 +1667,39 @@
       destSelect.appendChild(table);
     }
 
+    function populateRooms() {
+      if (!context) { return; }
+
+      roomSelect.textContent = '';
+      ['warehouse', 'training'].forEach(function (room) {
+        if (room === context.item.room) { return; }
+        var option = document.createElement('option');
+        option.value = room;
+        option.textContent = roomLabel(room);
+        roomSelect.appendChild(option);
+      });
+
+      populateDestinations(roomSelect.value);
+    }
+
     function syncDirection() {
       var isTransfer = direction.value === 'transfer';
       var statusOnly = direction.value === 'status';
 
       qtyInput.disabled = statusOnly;
       statusWrap.hidden = isTransfer;
+      roomWrap.hidden = !isTransfer;
       destWrap.hidden = !isTransfer;
       if (submit) { submit.textContent = isTransfer ? 'Move stock' : 'Save movement'; }
-      if (isTransfer) { populateDestinations(); }
+      if (isTransfer) { populateRooms(); }
       if (statusOnly) { qtyInput.value = '1'; }
     }
 
     direction.addEventListener('change', syncDirection);
+
+    roomSelect.addEventListener('change', function () {
+      populateDestinations(roomSelect.value);
+    });
 
     cancel.addEventListener('click', close);
 
@@ -1727,7 +1753,7 @@
       var request;
 
       if (isTransfer) {
-        otherRoom = context.item.room === 'training' ? 'warehouse' : 'training';
+        otherRoom = roomSelect.value;
         var chosen = destSelect.value;
         var toZone = chosen === 'Table'
           ? { type: 'table' }

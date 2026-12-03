@@ -384,7 +384,7 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 .admin-dialog__actions { display: flex; align-items: center; gap: var(--space-lg); }
 
 /* Stock movement dialog */
-.move-dialog { width: min(32rem, calc(100vw - 2 * var(--space-lg))); }
+.move-dialog { width: min(32rem, calc(100vw - 2 * var(--space-lg))); max-height: min(90vh, 56rem); overflow-y: auto; }
 .move-dialog__current { font: 500 var(--text-sm)/1.4 var(--font-body); color: var(--color-ink-2); }
 .move-dialog__hint { font-size: var(--text-xs); color: var(--color-muted); }
 .move-dialog__delete { color: oklch(76% 0.16 35); }
