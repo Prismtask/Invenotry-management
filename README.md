@@ -61,6 +61,20 @@ stay read-only. Sign in with the **Admin** button; five wrong passcodes lock
 the form for five minutes, and the session lasts until the browser closes or
 you sign out.
 
+## Attachments
+
+Each item can carry one optional attachment (photo or PDF). The file is optional
+when the item is added and can be attached, replaced or removed later from the
+Edit form.
+
+- Accepted types: JPG, PNG, WEBP, GIF and PDF, up to 4 MB.
+- Sign-in is required to upload, because attachments are write operations.
+- Files are stored in `uploads/` with random names; the database keeps the
+  display name and MIME type. `uploads/` is git-ignored and excluded from the
+  FTP deploy, so deployed updates never delete uploaded files.
+- Uploading requires the web server to be able to write to `uploads/`; the
+  directory and a deny-script `.htaccess` are created on the first upload.
+
 ## Deploy to shared hosting
 
 GitHub Pages cannot run PHP or MySQL, so the live site needs a PHP host
@@ -89,10 +103,12 @@ GitHub Pages cannot run PHP or MySQL, so the live site needs a PHP host
 - `index.php`, `warehouse.php`, `training-room.php` — the pages.
 - `app.js` — the register table, 2D plan, 3D model, add/edit form and admin sign-in.
 - `api/items.php` — JSON API: `GET` lists items (public), `POST` adds one, `PUT ?id=` updates one, `DELETE ?id=` removes one (all writes need an admin session).
+- `api/attachment.php` — optional item attachment upload (admin session required).
 - `api/session.php` — admin sign-in state and passcode check.
 - `install.php` — one-time database seed.
 - `lib/items.php` — validation and SQL helpers.
 - `lib/auth.php`, `lib/http.php` — session auth and JSON request/response helpers.
+- `lib/uploads.php` — attachment storage, type/size checks and cleanup.
 
 Items added through any room page are written to MySQL via `api/items.php`, so
 every browser sees the same register. Opened straight from disk (`file://`),

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/uploads.php';
+
 /**
  * Validate and normalise one submitted item.
  * Returns null when the item is not acceptable, mirroring the old Node server.
@@ -52,6 +54,32 @@ function clean_item(array $raw): ?array
         $item['zone']['z'] = is_numeric($zone['z'] ?? null) ? (float) $zone['z'] : 0.0;
     }
 
+    // An absent key leaves an existing attachment alone on update; an explicit
+    // null removes it. A present object must point at one of our stored uploads.
+    if (array_key_exists('attachment', $raw)) {
+        $attachment = null;
+        $rawAttachment = $raw['attachment'];
+        if ($rawAttachment !== null) {
+            if (!is_array($rawAttachment)) {
+                return null;
+            }
+
+            $path = (string) ($rawAttachment['path'] ?? '');
+            if (!preg_match(ATTACHMENT_PATH_PATTERN, $path)) {
+                return null;
+            }
+
+            $name = trim((string) ($rawAttachment['name'] ?? ''));
+            $attachment = [
+                'path' => $path,
+                'name' => substr($name !== '' ? $name : basename($path), 0, 120),
+                'type' => substr((string) ($rawAttachment['type'] ?? ''), 0, 80),
+            ];
+        }
+
+        $item['attachment'] = $attachment;
+    }
+
     return $item;
 }
 
@@ -84,6 +112,11 @@ function fetch_items(PDO $pdo, ?string $room = null): array
             'authorizer' => $row['authorizer'],
             'project' => $row['project'],
             'zone' => $zone,
+            'attachment' => empty($row['attachment_path']) ? null : [
+                'path' => $row['attachment_path'],
+                'name' => $row['attachment_name'] ?? '',
+                'type' => $row['attachment_type'] ?? '',
+            ],
         ];
     }
 
@@ -95,9 +128,11 @@ function insert_item(PDO $pdo, array $item): void
 {
     $stmt = $pdo->prepare(
         'INSERT INTO items
-            (id, room, name, qty, authorizer, project, zone_type, zone_level, zone_bay, zone_x, zone_z)
+            (id, room, name, qty, authorizer, project, zone_type, zone_level, zone_bay, zone_x, zone_z,
+             attachment_path, attachment_name, attachment_type)
          VALUES
-            (:id, :room, :name, :qty, :authorizer, :project, :zone_type, :zone_level, :zone_bay, :zone_x, :zone_z)'
+            (:id, :room, :name, :qty, :authorizer, :project, :zone_type, :zone_level, :zone_bay, :zone_x, :zone_z,
+             :attachment_path, :attachment_name, :attachment_type)'
     );
 
     $stmt->execute([
@@ -112,6 +147,9 @@ function insert_item(PDO $pdo, array $item): void
         ':zone_bay' => $item['zone']['bay'] ?? null,
         ':zone_x' => $item['zone']['x'] ?? null,
         ':zone_z' => $item['zone']['z'] ?? null,
+        ':attachment_path' => $item['attachment']['path'] ?? null,
+        ':attachment_name' => $item['attachment']['name'] ?? null,
+        ':attachment_type' => $item['attachment']['type'] ?? null,
     ]);
 }
 
@@ -129,6 +167,16 @@ function item_exists(PDO $pdo, string $id): bool
     return $stmt->fetchColumn() !== false;
 }
 
+/** The attachment path stored on one item, or null when it has none. */
+function fetch_attachment_path(PDO $pdo, string $id): ?string
+{
+    $stmt = $pdo->prepare('SELECT attachment_path FROM items WHERE id = ?');
+    $stmt->execute([$id]);
+    $path = $stmt->fetchColumn();
+
+    return is_string($path) && $path !== '' ? $path : null;
+}
+
 /**
  * Update one existing item's editable fields. The room is left untouched, so an
  * edit cannot move a line to another space. Returns false for an unknown id.
@@ -139,8 +187,8 @@ function update_item(PDO $pdo, array $item): bool
         return false;
     }
 
-    $stmt = $pdo->prepare(
-        'UPDATE items SET
+    $hasAttachment = array_key_exists('attachment', $item);
+    $sql = 'UPDATE items SET
             name = :name,
             qty = :qty,
             authorizer = :authorizer,
@@ -149,11 +197,17 @@ function update_item(PDO $pdo, array $item): bool
             zone_level = :zone_level,
             zone_bay = :zone_bay,
             zone_x = :zone_x,
-            zone_z = :zone_z
-         WHERE id = :id'
-    );
+            zone_z = :zone_z';
+    if ($hasAttachment) {
+        $sql .= ',
+            attachment_path = :attachment_path,
+            attachment_name = :attachment_name,
+            attachment_type = :attachment_type';
+    }
+    $sql .= '
+         WHERE id = :id';
 
-    $stmt->execute([
+    $params = [
         ':id' => $item['id'],
         ':name' => $item['name'],
         ':qty' => $item['qty'],
@@ -164,7 +218,15 @@ function update_item(PDO $pdo, array $item): bool
         ':zone_bay' => $item['zone']['bay'] ?? null,
         ':zone_x' => $item['zone']['x'] ?? null,
         ':zone_z' => $item['zone']['z'] ?? null,
-    ]);
+    ];
+    if ($hasAttachment) {
+        $params[':attachment_path'] = $item['attachment']['path'] ?? null;
+        $params[':attachment_name'] = $item['attachment']['name'] ?? null;
+        $params[':attachment_type'] = $item['attachment']['type'] ?? null;
+    }
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
 
     return true;
 }

@@ -166,8 +166,31 @@
       qty: item.qty,
       authorizer: item.authorizer,
       project: item.project,
-      zone: item.zone
+      zone: item.zone,
+      attachment: item.attachment || null
     };
+  }
+
+  var MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024;
+
+  // Upload one file first, then save the item with the returned descriptor.
+  function uploadAttachment(file) {
+    var data = new FormData();
+    data.append('file', file);
+
+    return fetch('api/attachment.php', { method: 'POST', body: data })
+      .then(function (res) {
+        if (res.status === 401) { throw authError(); }
+        if (!res.ok) { throw new Error('HTTP ' + res.status); }
+        return res.json();
+      })
+      .then(function (body) {
+        return body && body.attachment ? body.attachment : null;
+      })
+      .catch(function (error) {
+        if (error && error.auth) { return 'auth'; }
+        return null;
+      });
   }
 
   function storeItem(item) {
@@ -583,6 +606,21 @@
       cell(item.authorizer);
       cell(item.project || 'None', 'stock__proj');
 
+      var attCell = cell('', 'stock__att');
+      if (item.attachment && item.attachment.path) {
+        var attLink = document.createElement('a');
+        attLink.className = 'textbtn stock__attlink';
+        attLink.href = item.attachment.path;
+        attLink.target = '_blank';
+        attLink.rel = 'noopener';
+        attLink.textContent = 'View';
+        attLink.title = item.attachment.name || '';
+        attLink.setAttribute('aria-label', 'Open attachment for ' + item.name);
+        attCell.appendChild(attLink);
+      } else {
+        attCell.textContent = 'None';
+      }
+
       var locCell = cell('');
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -671,10 +709,20 @@
     var submitBtn = form.querySelector('.add__submit');
     var cancelBtn = form.querySelector('[data-add-cancel]');
     var help = form.querySelector('.add__help');
+    var attachmentInput = form.querySelector('#add-attachment');
+    var attachmentHint = form.querySelector('[data-attachment-hint]');
+    var currentAttachment = form.querySelector('[data-attachment-current]');
+    var removeWrap = form.querySelector('[data-attachment-remove-wrap]');
+    var removeBox = form.querySelector('#add-remove-attachment');
     var box = el.querySelector('.viewer__box');
 
     if (serverItems) { help.textContent = 'Saved to the inventory_management database.'; }
     var defaultHelp = help.textContent;
+
+    if (!hasServer() && attachmentInput) {
+      attachmentInput.disabled = true;
+      if (attachmentHint) { attachmentHint.textContent = 'Attachments need the shared server.'; }
+    }
 
     var editingId = null;
     var editingZone = null;
@@ -711,6 +759,13 @@
       editingZone = null;
       if (submitBtn) { submitBtn.textContent = 'Add item'; }
       if (cancelBtn) { cancelBtn.hidden = true; }
+      if (attachmentInput) { attachmentInput.value = ''; }
+      if (currentAttachment) {
+        currentAttachment.textContent = '';
+        currentAttachment.hidden = true;
+      }
+      if (removeWrap) { removeWrap.hidden = true; }
+      if (removeBox) { removeBox.checked = false; }
     }
 
     function cancelEdit() {
@@ -738,6 +793,26 @@
       } else {
         locationSelect.value = 'floor';
       }
+
+      if (attachmentInput) { attachmentInput.value = ''; }
+      if (currentAttachment) {
+        currentAttachment.textContent = '';
+        var hasAttachment = Boolean(item.attachment && item.attachment.path);
+        if (hasAttachment) {
+          var prefix = document.createElement('span');
+          prefix.textContent = 'Current: ';
+          var link = document.createElement('a');
+          link.href = item.attachment.path;
+          link.target = '_blank';
+          link.rel = 'noopener';
+          link.textContent = item.attachment.name || 'attachment';
+          currentAttachment.appendChild(prefix);
+          currentAttachment.appendChild(link);
+        }
+        currentAttachment.hidden = !hasAttachment;
+      }
+      if (removeWrap) { removeWrap.hidden = !(item.attachment && item.attachment.path); }
+      if (removeBox) { removeBox.checked = false; }
 
       if (submitBtn) { submitBtn.textContent = 'Save changes'; }
       if (cancelBtn) { cancelBtn.hidden = false; }
@@ -796,47 +871,85 @@
         });
       }
 
-      var item = editing || { id: 'u' + Date.now().toString(36), room: el.dataset.room };
-      item.name = name;
-      item.qty = qty;
-      item.authorizer = authorizer;
-      item.project = isProject ? projectNo : null;
-      item.zone = zone;
-
-      if (!editing) {
-        ITEMS.push(item);
-        roomItems.push(item);
+      var file = attachmentInput && attachmentInput.files ? attachmentInput.files[0] : null;
+      if (file && file.size > MAX_ATTACHMENT_BYTES) {
+        help.textContent = 'Attachment must be 4 MB or less.';
+        attachmentInput.focus();
+        return;
       }
 
-      labelItems(roomItems);
-      stopEditing();
-      form.reset();
-      projectNoInput.disabled = true;
+      var attachment;
+      if (file) {
+        attachment = null; // filled in after the upload
+      } else if (editing && removeBox && removeBox.checked) {
+        attachment = null;
+      } else {
+        attachment = editing ? (editing.attachment || null) : null;
+      }
 
-      var stock = el.querySelector('.stock');
-      if (stock) { buildStock(stock, roomItems); }
-      if (box) { syncLocators(box, room, roomItems); }
-      if (searchApply) { searchApply(); }
+      function saveItem(finalAttachment) {
+        var item = editing || { id: 'u' + Date.now().toString(36), room: el.dataset.room };
+        item.name = name;
+        item.qty = qty;
+        item.authorizer = authorizer;
+        item.project = isProject ? projectNo : null;
+        item.zone = zone;
+        item.attachment = finalAttachment || null;
 
-      var saved = editing ? updateStoredItem(item) : storeItem(item);
-      saved.then(function (where) {
-        if (where === 'auth') {
-          help.textContent = 'Your admin session expired. Sign in and try again.';
-          window.alert('Your admin session expired. Sign in and try again.');
-          location.reload();
-          return;
+        if (!editing) {
+          ITEMS.push(item);
+          roomItems.push(item);
         }
 
-        if (editing) {
-          help.textContent = where === 'db'
-            ? 'Item updated in the database.'
-            : 'Item updated in this browser only.';
-        } else {
-          help.textContent = where === 'db'
-            ? 'Added to the register. Saved to the database.'
-            : 'Added to the register. Saved in this browser only.';
-        }
-      });
+        labelItems(roomItems);
+        stopEditing();
+        form.reset();
+        projectNoInput.disabled = true;
+
+        var stock = el.querySelector('.stock');
+        if (stock) { buildStock(stock, roomItems); }
+        if (box) { syncLocators(box, room, roomItems); }
+        if (searchApply) { searchApply(); }
+
+        var saved = editing ? updateStoredItem(item) : storeItem(item);
+        saved.then(function (where) {
+          if (where === 'auth') {
+            help.textContent = 'Your admin session expired. Sign in and try again.';
+            window.alert('Your admin session expired. Sign in and try again.');
+            location.reload();
+            return;
+          }
+
+          if (editing) {
+            help.textContent = where === 'db'
+              ? 'Item updated in the database.'
+              : 'Item updated in this browser only.';
+          } else {
+            help.textContent = where === 'db'
+              ? 'Added to the register. Saved to the database.'
+              : 'Added to the register. Saved in this browser only.';
+          }
+        });
+      }
+
+      if (file) {
+        help.textContent = 'Uploading attachment…';
+        uploadAttachment(file).then(function (result) {
+          if (result === 'auth') {
+            help.textContent = 'Your admin session expired. Sign in and try again.';
+            window.alert('Your admin session expired. Sign in and try again.');
+            location.reload();
+            return;
+          }
+          if (!result) {
+            help.textContent = 'Could not upload the attachment. Use JPG, PNG, WEBP, GIF or PDF up to 4 MB.';
+            return;
+          }
+          saveItem(result);
+        });
+      } else {
+        saveItem(attachment);
+      }
     });
 
     return { begin: beginEdit, cancel: cancelEdit, id: function () { return editingId; } };

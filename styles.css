@@ -276,6 +276,8 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 .stock__table td.num { font-family: var(--font-outlier); font-size: var(--text-sm); }
 .stock__proj { white-space: nowrap; }
 .stock__loc { white-space: nowrap; }
+.stock__att { white-space: nowrap; }
+.stock__attlink { text-decoration-thickness: 1px; }
 .stock__actions { white-space: nowrap; }
 .stock__actions .textbtn + .textbtn { margin-left: var(--space-md); }
 .stock__delete:hover { color: var(--color-error); }
@@ -313,6 +315,17 @@ main.container { padding-block: var(--space-xl) var(--space-3xl); }
 .field input:focus-visible, .field select:focus-visible { outline-color: var(--color-focus); border-color: var(--color-ink); }
 .field input:disabled { opacity: 0.55; cursor: not-allowed; background: var(--color-paper-2); }
 .field__box { margin: var(--space-2xs) 0 0; accent-color: var(--color-ink); }
+.field--wide { grid-column: 1 / -1; }
+.field input[type="file"] { padding: var(--space-xs) var(--space-sm); border: 1px dashed var(--color-muted); background: var(--color-paper); color: var(--color-ink-2); font: 400 var(--text-sm)/1.3 var(--font-body); cursor: pointer; }
+.field input[type="file"]::file-selector-button { margin-right: var(--space-sm); padding: var(--space-2xs) var(--space-sm); border: 1px solid var(--color-muted); background: var(--color-paper-3); color: var(--color-ink); font: 500 var(--text-sm)/1.2 var(--font-body); cursor: pointer; }
+.field input[type="file"]:hover { background: var(--color-paper-3); }
+.field input[type="file"]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -3px; border-color: var(--color-ink); }
+.field input[type="file"]:disabled { opacity: 0.55; cursor: not-allowed; }
+.field__hint { font-size: var(--text-xs); color: var(--color-muted); }
+.field__current { font-size: var(--text-sm); color: var(--color-ink-2); }
+.field__current a { color: var(--color-ink); }
+.field__remove { display: inline-flex; align-items: center; gap: var(--space-2xs); font: 500 var(--text-sm)/1.3 var(--font-body); color: var(--color-ink-2); }
+.field__remove input { accent-color: var(--color-ink); }
 .add__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-lg); }
 .add__submit { min-height: 40px; padding: 0 var(--space-lg); border: 1px solid var(--color-ink); background: var(--color-ink); color: var(--color-accent-ink); font: 500 var(--text-sm)/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out); }
 .add__submit:hover { background: var(--color-ink-2); border-color: var(--color-ink-2); }

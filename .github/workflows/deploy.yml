@@ -36,3 +36,4 @@ jobs:
             **/README.md
             **/schema.sql
             **/config.local.php
+            **/uploads/**

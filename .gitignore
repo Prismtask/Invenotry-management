@@ -6,3 +6,6 @@ config.local.php
 
 # Exported live data (contains real inventory rows)
 live-dump.sql
+
+# Uploaded item attachments (created on the server)
+uploads/

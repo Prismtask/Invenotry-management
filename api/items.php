@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../lib/auth.php';
 require_once __DIR__ . '/../lib/http.php';
+require_once __DIR__ . '/../lib/uploads.php';
 require_once __DIR__ . '/../lib/items.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -33,7 +34,7 @@ try {
 
         $item = clean_item($raw);
         if ($item === null) {
-            send_json(400, ['error' => 'Item needs a name, a quantity of 1 or more, an authorizer and a valid zone.']);
+            send_json(400, ['error' => 'Item needs a name, a quantity of 1 or more, an authorizer, a valid zone and a valid attachment.']);
         }
 
         try {
@@ -54,10 +55,12 @@ try {
         }
 
         if ($method === 'DELETE') {
+            $attachment = fetch_attachment_path($pdo, $id);
             if (!delete_item($pdo, $id)) {
                 send_json(404, ['error' => 'Item not found.']);
             }
 
+            delete_attachment($attachment);
             send_json(200, ['deleted' => $id]);
         }
 
@@ -69,11 +72,20 @@ try {
         $raw['id'] = $id; // the item named in the URL is always the one updated
         $item = clean_item($raw);
         if ($item === null) {
-            send_json(400, ['error' => 'Item needs a name, a quantity of 1 or more, an authorizer and a valid zone.']);
+            send_json(400, ['error' => 'Item needs a name, a quantity of 1 or more, an authorizer, a valid zone and a valid attachment.']);
         }
 
+        $oldAttachment = fetch_attachment_path($pdo, $id);
         if (!update_item($pdo, $item)) {
             send_json(404, ['error' => 'Item not found.']);
+        }
+
+        // Replace or remove the stored file when the attachment changed.
+        $newAttachment = array_key_exists('attachment', $item)
+            ? ($item['attachment']['path'] ?? null)
+            : $oldAttachment;
+        if ($oldAttachment !== null && $newAttachment !== $oldAttachment) {
+            delete_attachment($oldAttachment);
         }
 
         send_json(200, $item);

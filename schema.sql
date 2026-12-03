@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS items (
   zone_bay TINYINT UNSIGNED NULL,
   zone_x DECIMAL(6,2) NULL,
   zone_z DECIMAL(6,2) NULL,
+  attachment_path VARCHAR(255) NULL,
+  attachment_name VARCHAR(120) NULL,
+  attachment_type VARCHAR(80) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (seq),
   UNIQUE KEY uq_items_id (id)

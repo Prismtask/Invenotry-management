@@ -76,11 +76,25 @@ function db(): PDO
             zone_bay TINYINT UNSIGNED NULL,
             zone_x DECIMAL(6,2) NULL,
             zone_z DECIMAL(6,2) NULL,
+            attachment_path VARCHAR(255) NULL,
+            attachment_name VARCHAR(120) NULL,
+            attachment_type VARCHAR(80) NULL,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (seq),
             UNIQUE KEY uq_items_id (id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+
+    // Installations created before attachments existed get the three columns added.
+    $attachmentColumn = $pdo->query("SHOW COLUMNS FROM items LIKE 'attachment_path'")->fetch();
+    if ($attachmentColumn === false) {
+        $pdo->exec(
+            'ALTER TABLE items
+                ADD COLUMN attachment_path VARCHAR(255) NULL AFTER zone_z,
+                ADD COLUMN attachment_name VARCHAR(120) NULL AFTER attachment_path,
+                ADD COLUMN attachment_type VARCHAR(80) NULL AFTER attachment_name'
+        );
+    }
 
     return $pdo;
 }

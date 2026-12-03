@@ -110,6 +110,15 @@
               <label for="add-project">Project number</label>
               <input id="add-project" type="text" placeholder="PRJ-000" disabled>
             </div>
+            <div class="field field--wide">
+              <label for="add-attachment">Attachment (optional)</label>
+              <input id="add-attachment" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf">
+              <p class="field__hint" data-attachment-hint>JPG, PNG, WEBP, GIF or PDF, up to 4 MB.</p>
+              <p class="field__current" data-attachment-current hidden></p>
+              <label class="field__remove" data-attachment-remove-wrap hidden>
+                <input id="add-remove-attachment" type="checkbox"> Remove current attachment
+              </label>
+            </div>
           </div>
           <div class="add__foot">
             <button class="add__submit" type="submit">Add item</button>
@@ -125,6 +134,7 @@
             <th scope="col" class="num">Qty</th>
             <th scope="col">Authorizer</th>
             <th scope="col">Project</th>
+            <th scope="col">Attachment</th>
             <th scope="col">Location</th>
             <th scope="col" data-actions>Actions</th>
           </tr>
