@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS movements (
   item_id VARCHAR(32) NOT NULL,
   delta INT NOT NULL,
   status ENUM('in_stock', 'in_use', 'to_label') NOT NULL,
+  room VARCHAR(20) NOT NULL DEFAULT '',
+  location VARCHAR(32) NOT NULL DEFAULT '',
   note VARCHAR(255) NOT NULL DEFAULT '',
   authorizer VARCHAR(80) NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

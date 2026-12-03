@@ -159,6 +159,54 @@ function count_items(PDO $pdo): int
     return (int) $pdo->query('SELECT COUNT(*) FROM items')->fetchColumn();
 }
 
+/** Human name for a room key. */
+function room_label(string $room): string
+{
+    return $room === 'training' ? 'Training room' : 'Warehouse';
+}
+
+/** Build a readable location from zone columns ("A2", "Table", "Floor"). */
+function zone_location_label(?string $type, ?string $level, $bay, $x, $z): string
+{
+    if ($type === 'cabinet') {
+        return (string) $level . (string) (int) $bay;
+    }
+    if ($type === 'table') {
+        return 'Table';
+    }
+    if ($type === 'floor') {
+        return 'Floor';
+    }
+
+    return '';
+}
+
+/** Location label for a database row. */
+function row_location_label(array $row): string
+{
+    return zone_location_label(
+        $row['zone_type'] ?? null,
+        $row['zone_level'] ?? null,
+        $row['zone_bay'] ?? null,
+        $row['zone_x'] ?? null,
+        $row['zone_z'] ?? null
+    );
+}
+
+/** Location label for a cleaned item array. */
+function item_location_label(array $item): string
+{
+    $zone = $item['zone'] ?? [];
+
+    return zone_location_label(
+        $zone['type'] ?? null,
+        $zone['level'] ?? null,
+        $zone['bay'] ?? null,
+        $zone['x'] ?? null,
+        $zone['z'] ?? null
+    );
+}
+
 /** True when an item with this id is already stored. */
 function item_exists(PDO $pdo, string $id): bool
 {
@@ -181,13 +229,22 @@ function fetch_attachment_path(PDO $pdo, string $id): ?string
 /** The quantity and status stored on one item, or null when it is missing. */
 function fetch_item_qty_status(PDO $pdo, string $id): ?array
 {
-    $stmt = $pdo->prepare('SELECT qty, status FROM items WHERE id = ?');
+    $stmt = $pdo->prepare(
+        'SELECT qty, status, room, zone_type, zone_level, zone_bay, zone_x, zone_z
+         FROM items WHERE id = ?'
+    );
     $stmt->execute([$id]);
     $row = $stmt->fetch();
+    if ($row === false) {
+        return null;
+    }
 
-    return $row === false
-        ? null
-        : ['qty' => (int) $row['qty'], 'status' => (string) $row['status']];
+    return [
+        'qty' => (int) $row['qty'],
+        'status' => (string) $row['status'],
+        'room' => (string) $row['room'],
+        'location' => row_location_label($row),
+    ];
 }
 
 /**

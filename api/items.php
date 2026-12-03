@@ -47,7 +47,16 @@ try {
             throw $e;
         }
 
-        log_movement($pdo, $item['id'], (int) $item['qty'], 'in_stock', 'Added to the register', $item['authorizer']);
+        log_movement(
+            $pdo,
+            $item['id'],
+            (int) $item['qty'],
+            'in_stock',
+            $item['room'],
+            item_location_label($item),
+            'Added to the register',
+            $item['authorizer']
+        );
 
         send_json(201, $item);
     }
@@ -91,6 +100,8 @@ try {
                 $id,
                 (int) $item['qty'] - $oldState['qty'],
                 $oldState['status'],
+                $oldState['room'],
+                $oldState['location'],
                 'Edited in the register',
                 $item['authorizer']
             );

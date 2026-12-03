@@ -69,7 +69,14 @@ Every quantity change is kept in a movement ledger. Signed-in admins can use the
 
 - add stock (`Stock in`) or remove stock (`Stock out`);
 - change the item status without changing the quantity;
+- transfer stock to the other room (`Move to other room`), choosing the
+destination location there;
 - review the ten most recent movements for that item.
+
+Each movement records the room and location where it happened (a cabinet bay
+such as `A2`, `Table`, or `Floor`). A transfer writes two linked movements —
+one out of the source room and one into the destination room — and creates a
+new item line in the destination room with `In stock` status.
 
 Items have one of three statuses:
 
@@ -132,6 +139,7 @@ backups and handover.
 - `app.js` — the register table, 2D plan, 3D model, add/edit form and admin sign-in.
 - `api/items.php` — JSON API: `GET` lists items (public), `POST` adds one, `PUT ?id=` updates one, `DELETE ?id=` removes one (all writes need an admin session).
 - `api/movements.php` — stock movement history and quantity/status changes (admin session required).
+- `api/transfer.php` — move stock to the other room (admin session required).
 - `api/attachment.php` — optional item attachment upload (admin session required).
 - `api/session.php` — admin sign-in state and passcode check.
 - `install.php` — one-time database seed.

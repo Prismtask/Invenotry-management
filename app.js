@@ -266,6 +266,18 @@
     return STATUS_LABELS[status] || STATUS_LABELS.in_stock;
   }
 
+  function roomLabel(room) {
+    return room === 'training' ? 'Training room' : 'Warehouse';
+  }
+
+  function itemLocationLabel(item) {
+    var zone = item.zone || {};
+    if (zone.type === 'cabinet') { return zone.level + zone.bay; }
+    if (zone.type === 'table') { return 'Table'; }
+    if (zone.type === 'floor') { return 'Floor'; }
+    return '';
+  }
+
   // Recompute each row's human location label ("A2", "Table", "W1") from its zone.
   function labelItems(items) {
     var floorNo = 0;
@@ -1447,7 +1459,13 @@
           var meta = document.createElement('span');
           meta.className = 'dash-movement__meta';
           var when = new Date(String(movement.created_at || '').replace(' ', 'T'));
-          var parts = [statusLabel(movement.status), movement.authorizer];
+          var parts = [statusLabel(movement.status)];
+          if (movement.room) {
+            var where = roomLabel(movement.room);
+            if (movement.location) { where += ' · ' + movement.location; }
+            parts.push(where);
+          }
+          parts.push(movement.authorizer);
           if (!isNaN(when.getTime())) { parts.push(when.toLocaleDateString()); }
           if (movement.note) { parts.push(movement.note); }
           meta.textContent = parts.join(' · ');
@@ -1478,13 +1496,17 @@
       '    <select id="move-direction" data-move-direction>',
       '      <option value="out">Stock out (−)</option>',
       '      <option value="in">Stock in (+)</option>',
+      '      <option value="transfer">Move to other room</option>',
       '      <option value="status">Status change only</option>',
       '    </select>',
       '  </div>',
       '  <div class="field"><label for="move-qty">Quantity</label>',
       '    <input id="move-qty" type="number" inputmode="numeric" min="1" step="1" value="1" data-move-qty>',
       '  </div>',
-      '  <div class="field"><label for="move-status">Status after</label>',
+      '  <div class="field" data-move-destination-wrap hidden><label for="move-destination">Move to</label>',
+      '    <select id="move-destination" data-move-destination></select>',
+      '  </div>',
+      '  <div class="field" data-move-status-wrap><label for="move-status">Status after</label>',
       '    <select id="move-status" data-move-status>',
       '      <option value="in_stock">In stock</option>',
       '      <option value="in_use">In use</option>',
@@ -1497,7 +1519,7 @@
       '  <div class="field field--wide"><label for="move-note">Note</label>',
       '    <input id="move-note" type="text" maxlength="255" autocomplete="off" data-move-note>',
       '  </div>',
-      '  <p class="move-dialog__hint">Use “To label” when a used item stays on the register for a physical tag. Delete removes it instead.</p>',
+      '  <p class="move-dialog__hint">Use “To label” when a used item stays on the register for a physical tag. “Move to other room” transfers stock as a new line there. Delete removes the item instead.</p>',
       '  <p class="admin-dialog__help" role="status" data-move-help></p>',
       '  <div class="admin-dialog__actions">',
       '    <button class="add__submit" type="submit">Save movement</button>',
@@ -1513,7 +1535,10 @@
     var current = dialog.querySelector('[data-move-current]');
     var direction = dialog.querySelector('[data-move-direction]');
     var qtyInput = dialog.querySelector('[data-move-qty]');
+    var statusWrap = dialog.querySelector('[data-move-status-wrap]');
     var statusSelect = dialog.querySelector('[data-move-status]');
+    var destWrap = dialog.querySelector('[data-move-destination-wrap]');
+    var destSelect = dialog.querySelector('[data-move-destination]');
     var authorizerInput = dialog.querySelector('[data-move-authorizer]');
     var noteInput = dialog.querySelector('[data-move-note]');
     var help = dialog.querySelector('[data-move-help]');
@@ -1554,6 +1579,11 @@
         var meta = document.createElement('span');
         var when = new Date(String(movement.created_at || '').replace(' ', 'T'));
         var parts = [statusLabel(movement.status)];
+        if (movement.room) {
+          var where = roomLabel(movement.room);
+          if (movement.location) { where += ' · ' + movement.location; }
+          parts.push(where);
+        }
         if (!isNaN(when.getTime())) { parts.push(when.toLocaleString()); }
         if (movement.note) { parts.push(movement.note); }
         meta.textContent = parts.join(' · ');
@@ -1587,6 +1617,9 @@
       direction.value = 'out';
       qtyInput.value = '1';
       qtyInput.disabled = false;
+      statusWrap.hidden = false;
+      destWrap.hidden = true;
+      if (submit) { submit.textContent = 'Save movement'; }
       statusSelect.value = STATUS_LABELS[item.status] ? item.status : 'in_stock';
       authorizerInput.value = item.authorizer || '';
       noteInput.value = '';
@@ -1598,11 +1631,49 @@
       qtyInput.focus();
     }
 
-    direction.addEventListener('change', function () {
+    function populateDestinations() {
+      if (!context) { return; }
+
+      var other = context.item.room === 'training' ? 'warehouse' : 'training';
+      destSelect.textContent = '';
+
+      if (other === 'warehouse') {
+        var floor = document.createElement('option');
+        floor.value = 'floor';
+        floor.textContent = 'Floor spot (placed automatically)';
+        destSelect.appendChild(floor);
+        return;
+      }
+
+      var cab = ROOMS.training.cabinet;
+      cab.levels.forEach(function (level) {
+        for (var i = 1; i <= cab.sections; i += 1) {
+          var option = document.createElement('option');
+          option.value = level.key + i;
+          option.textContent = level.key + i + ' (' + level.name + ')';
+          destSelect.appendChild(option);
+        }
+      });
+
+      var table = document.createElement('option');
+      table.value = 'Table';
+      table.textContent = 'Table';
+      destSelect.appendChild(table);
+    }
+
+    function syncDirection() {
+      var isTransfer = direction.value === 'transfer';
       var statusOnly = direction.value === 'status';
+
       qtyInput.disabled = statusOnly;
+      statusWrap.hidden = isTransfer;
+      destWrap.hidden = !isTransfer;
+      if (submit) { submit.textContent = isTransfer ? 'Move stock' : 'Save movement'; }
+      if (isTransfer) { populateDestinations(); }
       if (statusOnly) { qtyInput.value = '1'; }
-    });
+    }
+
+    direction.addEventListener('change', syncDirection);
 
     cancel.addEventListener('click', close);
 
@@ -1615,14 +1686,24 @@
       removeItemFromRegister(target.item, target.roomItems, target.el);
     });
 
+    function postJson(url, payload) {
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          return { ok: res.ok, status: res.status, body: body };
+        });
+      });
+    }
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!context) { return; }
 
       var qty = parseInt(qtyInput.value, 10);
-      var delta = 0;
-      if (direction.value === 'in') { delta = qty; }
-      else if (direction.value === 'out') { delta = -qty; }
+      var isTransfer = direction.value === 'transfer';
 
       if (direction.value !== 'status' && !(qty >= 1)) {
         help.textContent = 'Quantity has to be 1 or more.';
@@ -1630,30 +1711,56 @@
         return;
       }
 
-      if (direction.value === 'status' && statusSelect.value === (context.item.status || 'in_stock')) {
+      if (isTransfer && qty > context.item.qty) {
+        help.textContent = 'Only ' + context.item.qty + ' in stock.';
+        qtyInput.focus();
+        return;
+      }
+
+      if (!isTransfer && direction.value === 'status' && statusSelect.value === (context.item.status || 'in_stock')) {
         help.textContent = 'Choose a different status.';
         statusSelect.focus();
         return;
       }
 
-      if (submit) { submit.disabled = true; }
-      help.textContent = 'Saving…';
+      var otherRoom = null;
+      var request;
 
-      fetch('api/movements.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      if (isTransfer) {
+        otherRoom = context.item.room === 'training' ? 'warehouse' : 'training';
+        var chosen = destSelect.value;
+        var toZone = chosen === 'Table'
+          ? { type: 'table' }
+          : (chosen === 'floor'
+            ? { type: 'floor' }
+            : { type: 'cabinet', level: chosen.charAt(0), bay: parseInt(chosen.slice(1), 10) });
+
+        request = postJson('api/transfer.php', {
+          item_id: context.item.id,
+          qty: qty,
+          to_room: otherRoom,
+          to_zone: toZone,
+          authorizer: authorizerInput.value.trim(),
+          note: noteInput.value.trim()
+        });
+      } else {
+        var delta = 0;
+        if (direction.value === 'in') { delta = qty; }
+        else if (direction.value === 'out') { delta = -qty; }
+
+        request = postJson('api/movements.php', {
           item_id: context.item.id,
           delta: delta,
           status: statusSelect.value,
           authorizer: authorizerInput.value.trim(),
           note: noteInput.value.trim()
-        })
-      }).then(function (res) {
-        return res.json().catch(function () { return {}; }).then(function (body) {
-          return { ok: res.ok, status: res.status, body: body };
         });
-      }).then(function (result) {
+      }
+
+      if (submit) { submit.disabled = true; }
+      help.textContent = 'Saving…';
+
+      request.then(function (result) {
         if (submit) { submit.disabled = false; }
 
         if (result.status === 401) {
@@ -1666,11 +1773,31 @@
           return;
         }
 
+        if (isTransfer) {
+          context.item.qty = result.body.source.qty;
+          ITEMS.push(result.body.destination);
+
+          var stockAfterTransfer = context.el.querySelector('.stock');
+          if (stockAfterTransfer) { buildStock(stockAfterTransfer, context.roomItems); }
+          renderDashboard();
+          if (searchApply) { searchApply(); }
+
+          current.textContent = context.item.name + ' · ' + context.item.qty + ' on register · ' + statusLabel(context.item.status);
+          help.textContent = 'Moved ' + qty + ' to ' + roomLabel(otherRoom) + ' · ' + itemLocationLabel(result.body.destination) + '.';
+          qtyInput.value = '1';
+          noteInput.value = '';
+          direction.value = 'out';
+          syncDirection();
+          loadHistory(context.item.id);
+          return;
+        }
+
         context.item.qty = result.body.item.qty;
         context.item.status = result.body.item.status;
 
         var stock = context.el.querySelector('.stock');
         if (stock) { buildStock(stock, context.roomItems); }
+        renderDashboard();
         if (searchApply) { searchApply(); }
 
         close();

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/items.php';
+
 /** Item statuses and the movement ledger that explains every quantity change. */
 
 const ITEM_STATUSES = ['in_stock', 'in_use', 'to_label'];
@@ -24,6 +26,8 @@ function fetch_movements(PDO $pdo, ?string $itemId = null, int $limit = 50): arr
             'item_id' => $row['item_id'],
             'delta' => (int) $row['delta'],
             'status' => $row['status'],
+            'room' => $row['room'],
+            'location' => $row['location'],
             'note' => $row['note'],
             'authorizer' => $row['authorizer'],
             'created_at' => $row['created_at'],
@@ -43,7 +47,10 @@ function record_movement(PDO $pdo, string $itemId, int $delta, ?string $status, 
     $pdo->beginTransaction();
 
     try {
-        $stmt = $pdo->prepare('SELECT qty, status FROM items WHERE id = ? FOR UPDATE');
+        $stmt = $pdo->prepare(
+            'SELECT qty, status, room, zone_type, zone_level, zone_bay, zone_x, zone_z
+             FROM items WHERE id = ? FOR UPDATE'
+        );
         $stmt->execute([$itemId]);
         $row = $stmt->fetch();
         if ($row === false) {
@@ -66,7 +73,16 @@ function record_movement(PDO $pdo, string $itemId, int $delta, ?string $status, 
         $update = $pdo->prepare('UPDATE items SET qty = ?, status = ? WHERE id = ?');
         $update->execute([$nextQty, $nextStatus, $itemId]);
 
-        $movement = log_movement($pdo, $itemId, $delta, $nextStatus, $note, $authorizer);
+        $movement = log_movement(
+            $pdo,
+            $itemId,
+            $delta,
+            $nextStatus,
+            (string) $row['room'],
+            row_location_label($row),
+            $note,
+            $authorizer
+        );
 
         $pdo->commit();
 
@@ -83,23 +99,139 @@ function record_movement(PDO $pdo, string $itemId, int $delta, ?string $status, 
 }
 
 /** Insert one movement row without changing the item (used for direct edits). */
-function log_movement(PDO $pdo, string $itemId, int $delta, string $status, string $note, string $authorizer): array
+function log_movement(PDO $pdo, string $itemId, int $delta, string $status, string $room, string $location, string $note, string $authorizer): array
 {
     $note = substr($note, 0, 255);
+    $location = substr($location, 0, 32);
     $authorizer = substr($authorizer, 0, 80);
 
     $stmt = $pdo->prepare(
-        'INSERT INTO movements (item_id, delta, status, note, authorizer)
-         VALUES (?, ?, ?, ?, ?)'
+        'INSERT INTO movements (item_id, delta, status, room, location, note, authorizer)
+         VALUES (?, ?, ?, ?, ?, ?, ?)'
     );
-    $stmt->execute([$itemId, $delta, $status, $note, $authorizer]);
+    $stmt->execute([$itemId, $delta, $status, $room, $location, $note, $authorizer]);
 
     return [
         'id' => (int) $pdo->lastInsertId(),
         'item_id' => $itemId,
         'delta' => $delta,
         'status' => $status,
+        'room' => $room,
+        'location' => $location,
         'note' => $note,
         'authorizer' => $authorizer,
     ];
+}
+
+/**
+ * Move part (or all) of one item's stock to the other room as a new item.
+ * Returns the updated source, the destination item and both movements, or null
+ * when the source item does not exist.
+ */
+function transfer_stock(PDO $pdo, string $itemId, int $qty, string $toRoom, array $toZone, string $authorizer, string $note): ?array
+{
+    if ($qty < 1) {
+        throw new InvalidArgumentException('Quantity has to be 1 or more.');
+    }
+
+    $toRoom = strtolower($toRoom);
+    if (!in_array($toRoom, ['warehouse', 'training'], true)) {
+        throw new InvalidArgumentException('Choose a destination room.');
+    }
+
+    $pdo->beginTransaction();
+
+    try {
+        $stmt = $pdo->prepare('SELECT * FROM items WHERE id = ? FOR UPDATE');
+        $stmt->execute([$itemId]);
+        $source = $stmt->fetch();
+        if ($source === false) {
+            $pdo->rollBack();
+            return null;
+        }
+
+        if ($toRoom === $source['room']) {
+            throw new InvalidArgumentException('Choose the other room.');
+        }
+        if ($qty > (int) $source['qty']) {
+            throw new DomainException('Only ' . (int) $source['qty'] . ' in stock.');
+        }
+
+        $type = (string) ($toZone['type'] ?? '');
+        if ($toRoom === 'warehouse') {
+            if ($type !== 'floor') {
+                throw new InvalidArgumentException('Warehouse stock needs a floor spot.');
+            }
+
+            $placed = (int) $pdo->query(
+                "SELECT COUNT(*) FROM items WHERE room = 'warehouse' AND zone_type = 'floor'"
+            )->fetchColumn();
+            $toZone = [
+                'type' => 'floor',
+                'x' => 1.2 + ($placed % 3) * 1.6,
+                'z' => 1.1 + min(2, (int) floor($placed / 3)) * 1.5,
+            ];
+        } elseif (!in_array($type, ['cabinet', 'table'], true)) {
+            throw new InvalidArgumentException('Training room stock needs a cabinet bay or the table.');
+        }
+
+        $movementAuthorizer = $authorizer !== '' ? $authorizer : (string) $source['authorizer'];
+        $destination = clean_item([
+            'room' => $toRoom,
+            'name' => $source['name'],
+            'qty' => $qty,
+            'authorizer' => $movementAuthorizer,
+            'project' => $source['project'],
+            'zone' => $toZone,
+        ]);
+        if ($destination === null) {
+            throw new InvalidArgumentException('Choose a valid destination location.');
+        }
+
+        $sourceQty = (int) $source['qty'] - $qty;
+        $update = $pdo->prepare('UPDATE items SET qty = ? WHERE id = ?');
+        $update->execute([$sourceQty, $itemId]);
+
+        $sourceRoom = (string) $source['room'];
+        $sourceLocation = row_location_label($source);
+        $destLocation = item_location_label($destination);
+        $suffix = $note !== '' ? ' · ' . $note : '';
+
+        $outMovement = log_movement(
+            $pdo,
+            $itemId,
+            -$qty,
+            (string) $source['status'],
+            $sourceRoom,
+            $sourceLocation,
+            'Moved ' . $qty . ' to ' . room_label($toRoom) . ' · ' . $destLocation . $suffix,
+            $movementAuthorizer
+        );
+
+        insert_item($pdo, $destination);
+
+        $inMovement = log_movement(
+            $pdo,
+            $destination['id'],
+            $qty,
+            'in_stock',
+            $toRoom,
+            $destLocation,
+            'Received from ' . room_label($sourceRoom) . ' · ' . $sourceLocation . $suffix,
+            $movementAuthorizer
+        );
+
+        $pdo->commit();
+
+        return [
+            'source' => ['id' => $itemId, 'qty' => $sourceQty, 'status' => $source['status']],
+            'destination' => $destination + ['status' => 'in_stock'],
+            'movements' => [$outMovement, $inMovement],
+        ];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
 }

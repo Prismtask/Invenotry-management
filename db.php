@@ -112,6 +112,8 @@ function db(): PDO
             item_id VARCHAR(32) NOT NULL,
             delta INT NOT NULL,
             status ENUM(\'in_stock\', \'in_use\', \'to_label\') NOT NULL,
+            room VARCHAR(20) NOT NULL DEFAULT \'\',
+            location VARCHAR(32) NOT NULL DEFAULT \'\',
             note VARCHAR(255) NOT NULL DEFAULT \'\',
             authorizer VARCHAR(80) NOT NULL,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -119,6 +121,16 @@ function db(): PDO
             KEY idx_movements_item (item_id, seq)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+
+    // Installations created before movement locations existed get the two columns.
+    $movementLocation = $pdo->query("SHOW COLUMNS FROM movements LIKE 'room'")->fetch();
+    if ($movementLocation === false) {
+        $pdo->exec(
+            'ALTER TABLE movements
+                ADD COLUMN room VARCHAR(20) NOT NULL DEFAULT \'\' AFTER status,
+                ADD COLUMN location VARCHAR(32) NOT NULL DEFAULT \'\' AFTER room'
+        );
+    }
 
     return $pdo;
 }
