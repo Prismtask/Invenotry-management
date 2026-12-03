@@ -92,10 +92,11 @@ Changing the quantity through the Edit form is also written to the ledger as
 
 ### Movement ledger
 
-The home dashboard shows the five most recent movements and a **View all
-movements** link. That link opens `movements.php`, which lists every entry
-twenty at a time with Previous/Next paging. The ledger needs an admin sign-in,
-like the other history views.
+The home dashboard shows the five most recent movements to everyone, while
+**View all movements** opens `movements.php` and needs an admin sign-in. That
+page lists every entry twenty at a time with Previous/Next paging. The per-item
+history in the Stock dialog is admin-only too; guest requests to the API can
+only read the newest handful of movements and never include the notes.
 
 ### Demo movements
 

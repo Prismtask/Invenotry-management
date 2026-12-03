@@ -12,12 +12,6 @@ header('Cache-Control: no-store');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 try {
-    // Movement history includes internal notes, so both reading and writing
-    // require the admin session.
-    if (!is_admin()) {
-        send_json(401, ['error' => 'Admin sign-in required.']);
-    }
-
     $pdo = db();
 
     if ($method === 'GET') {
@@ -27,6 +21,13 @@ try {
         }
 
         $filterId = $itemId !== '' ? $itemId : null;
+
+        // The full history (paged ledger or one item's log) is admin-only. The
+        // short "recent movements" list on the home page is public, with its
+        // notes stripped and its length capped.
+        if ((isset($_GET['page']) || $filterId !== null) && !is_admin()) {
+            send_json(401, ['error' => 'Admin sign-in required.']);
+        }
 
         // ?page= gives the paged ledger; ?limit= keeps the compact array used by
         // the dashboard and the per-item history panel.
@@ -51,11 +52,25 @@ try {
         }
 
         $limit = filter_var($_GET['limit'] ?? 50, FILTER_VALIDATE_INT);
+        $limit = $limit === false ? 50 : $limit;
 
-        send_json(200, fetch_movements($pdo, $filterId, $limit === false ? 50 : $limit));
+        if (!is_admin()) {
+            $limit = max(1, min(10, $limit));
+            $recent = fetch_movements($pdo, null, $limit);
+            foreach ($recent as $index => $movement) {
+                unset($recent[$index]['note']);
+            }
+            send_json(200, array_values($recent));
+        }
+
+        send_json(200, fetch_movements($pdo, $filterId, $limit));
     }
 
     if ($method === 'POST') {
+        if (!is_admin()) {
+            send_json(401, ['error' => 'Admin sign-in required.']);
+        }
+
         $raw = read_json_body();
         if ($raw === null) {
             send_json(400, ['error' => 'Body must be JSON.']);

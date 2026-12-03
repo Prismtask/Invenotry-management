@@ -1409,27 +1409,17 @@
       return;
     }
 
-    if (!admin) {
-      var signIn = note('Sign in as Admin to see recent stock movements. ');
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'textbtn';
-      button.textContent = 'Sign in';
-      button.addEventListener('click', function () {
-        var toggle = document.getElementById('admin-toggle');
-        if (toggle) { toggle.click(); }
-      });
-      signIn.appendChild(button);
-      return;
-    }
-
     note('Loading movements…');
 
     fetch('api/movements.php?limit=5', { headers: { Accept: 'application/json' } })
-      .then(function (res) { return res.ok ? res.json() : []; })
+      .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (list) {
         box.textContent = '';
-        if (!Array.isArray(list) || !list.length) {
+        if (!Array.isArray(list)) {
+          note('Could not load recent movements.');
+          return;
+        }
+        if (!list.length) {
           note('No movements recorded yet.');
           return;
         }
@@ -1571,7 +1561,12 @@
 
       if (!admin) {
         note.textContent = '';
-        note.appendChild(document.createTextNode('Sign in as Admin to view the movement ledger. '));
+        note.appendChild(document.createTextNode('The full ledger needs an admin sign-in. The latest movements are on the '));
+        var home = document.createElement('a');
+        home.href = 'index.php';
+        home.textContent = 'home page';
+        note.appendChild(home);
+        note.appendChild(document.createTextNode('. '));
         var signIn = document.createElement('button');
         signIn.type = 'button';
         signIn.className = 'textbtn';
