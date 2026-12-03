@@ -60,6 +60,12 @@
     return location.protocol === 'http:' || location.protocol === 'https:';
   }
 
+  // Pages are served without the .php suffix (see .htaccess). Opened straight
+  // from disk, keep .php so the links still resolve.
+  function pageUrl(name) {
+    return hasServer() ? name : name + '.php';
+  }
+
   function loadServerItems() {
     return fetch('api/items.php', { headers: { Accept: 'application/json' } })
       .then(function (res) { return res.ok ? res.json() : null; })
@@ -1438,7 +1444,7 @@
           if (item) {
             var link = document.createElement('a');
             link.className = 'dash-movement__name';
-            link.href = item.room === 'training' ? 'training-room.php' : 'warehouse.php';
+            link.href = item.room === 'training' ? pageUrl('training-room') : pageUrl('warehouse');
             link.textContent = item.name;
             body.appendChild(link);
           } else {
@@ -1512,7 +1518,7 @@
         var item = ITEMS.filter(function (entry) { return entry.id === movement.item_id; })[0];
         if (item) {
           var link = document.createElement('a');
-          link.href = item.room === 'training' ? 'training-room.php' : 'warehouse.php';
+          link.href = item.room === 'training' ? pageUrl('training-room') : pageUrl('warehouse');
           link.textContent = item.name;
           itemCell.appendChild(link);
         } else {
@@ -1563,7 +1569,7 @@
         note.textContent = '';
         note.appendChild(document.createTextNode('The full ledger needs an admin sign-in. The latest movements are on the '));
         var home = document.createElement('a');
-        home.href = 'index.php';
+        home.href = pageUrl('index');
         home.textContent = 'home page';
         note.appendChild(home);
         note.appendChild(document.createTextNode('. '));

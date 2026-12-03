@@ -1,6 +1,6 @@
 # Apache 2.4 rules for both XAMPP and the office Ubuntu server.
 
-Options -Indexes
+Options -Indexes -MultiViews
 DirectoryIndex index.php
 
 # Block dotfiles (.git, .htaccess, editors) but leave ACME challenges alone.
@@ -14,3 +14,31 @@ DirectoryIndex index.php
 <FilesMatch "\.(sql|md|log|ini|env|bak|dist)$">
     Require all denied
 </FilesMatch>
+
+# Clean URLs: pages are served without the .php suffix
+# (/warehouse instead of /warehouse.php). Requests that still carry .php are
+# redirected once, so the address bar never shows it. The redirect is limited
+# to GET/HEAD so a future form post is not downgraded to GET.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # The JSON API keeps its .php URLs on purpose: the browser calls it with
+    # fetch(), and a redirect on POST/PUT/DELETE would drop the request body.
+    RewriteRule ^api/ - [L]
+
+    # /index.php (in any folder) → the folder itself, served by DirectoryIndex.
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
+    RewriteCond %{THE_REQUEST} \s/+([^?\s]*/)?index\.php[\s?] [NC]
+    RewriteRule ^ /%1 [R=301,L,NE]
+
+    # Any other *.php request → the same path without .php (query kept).
+    RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$ [NC]
+    RewriteCond %{THE_REQUEST} \s/+([^?\s]*?)\.php[\s?] [NC]
+    RewriteRule ^ /%1 [R=301,L,NE]
+
+    # Serve /warehouse, /training-room, /movements … from the matching file.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME}.php -f
+    RewriteRule ^(.+)$ $1.php [L]
+</IfModule>

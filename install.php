@@ -39,7 +39,7 @@ try {
 
     if ($existing > 0) {
         echo "inventory_management already contains $existing item(s). Nothing to seed.\n";
-        echo "Open index.php to use the inventory.\n";
+        echo "Open the home page to use the inventory.\n";
         exit;
     }
 

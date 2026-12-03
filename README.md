@@ -170,6 +170,14 @@ backups and handover.
 - `lib/auth.php`, `lib/http.php` — session auth and JSON request/response helpers.
 - `lib/uploads.php` — attachment storage, type/size checks and cleanup.
 
+Pages are served without the `.php` suffix (`/`, `/warehouse`,
+`/training-room`, `/movements`, `/install`). `.htaccess` redirects any request
+that still carries `.php` and rewrites the clean paths to the matching file.
+The `api/*.php` endpoints keep the suffix on purpose because the browser calls
+them with `fetch()`. PHP's built-in server ignores `.htaccess`, so for that
+preview run `php -S 127.0.0.1:8766 router.php` from this folder and
+`router.php` applies the same rules.
+
 Items added through any room page are written to MySQL via `api/items.php`, so
 every browser sees the same register. Opened straight from disk (`file://`),
 the pages still work, but additions stay in that browser's localStorage.

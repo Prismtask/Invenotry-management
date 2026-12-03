@@ -14,7 +14,7 @@
 <body>
   <header class="topbar">
     <div class="container topbar__inner">
-      <a class="brand" href="index.php" aria-label="DKIM House Inventory home">
+      <a class="brand" href="./" aria-label="DKIM House Inventory home">
         <img src="dki_logo.png" width="46" height="40" alt="">
       </a>
       <div class="topbar__side">
@@ -145,7 +145,7 @@
       <p class="stock__none" data-stock-none hidden>No item matches “<span data-stock-q></span>”.</p>
       <div class="empty-panel" data-stock-empty hidden>
         <p><strong>No stock recorded yet.</strong> Items added to this space will appear here.</p>
-        <a class="textbtn" href="index.php">Back to all spaces</a>
+        <a class="textbtn" href="./">Back to all spaces</a>
       </div>
     </section>
 
