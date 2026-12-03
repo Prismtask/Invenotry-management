@@ -47,6 +47,8 @@ try {
             throw $e;
         }
 
+        log_movement($pdo, $item['id'], (int) $item['qty'], 'in_stock', 'Added to the register', $item['authorizer']);
+
         send_json(201, $item);
     }
 
