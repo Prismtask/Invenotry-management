@@ -17,18 +17,21 @@
       <a class="brand" href="index.php" aria-label="DKIM House Inventory home">
         <img src="dki_logo.png" width="46" height="40" alt="">
       </a>
-      <div class="search" role="search">
-        <label class="visually-hidden" for="search-q">Search inventory</label>
-        <svg class="search__icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-          <circle cx="7" cy="7" r="4.25"/>
-          <path d="m10.2 10.2 3.3 3.3"/>
-        </svg>
-        <input id="search-q" type="search" name="q" autocomplete="off" spellcheck="false" placeholder="Item or project">
-        <button class="search__clear" id="search-clear" type="button" aria-label="Clear search" hidden>
-          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M2 2l8 8M10 2l-8 8"/>
+      <div class="topbar__side">
+        <div class="search" role="search">
+          <label class="visually-hidden" for="search-q">Search inventory</label>
+          <svg class="search__icon" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="7" cy="7" r="4.25"/>
+            <path d="m10.2 10.2 3.3 3.3"/>
           </svg>
-        </button>
+          <input id="search-q" type="search" name="q" autocomplete="off" spellcheck="false" placeholder="Item or project">
+          <button class="search__clear" id="search-clear" type="button" aria-label="Clear search" hidden>
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M2 2l8 8M10 2l-8 8"/>
+            </svg>
+          </button>
+        </div>
+        <button class="adminbtn" id="admin-toggle" type="button">Admin</button>
       </div>
     </div>
   </header>
@@ -123,7 +126,7 @@
             <th scope="col">Authorizer</th>
             <th scope="col">Project</th>
             <th scope="col">Location</th>
-            <th scope="col">Actions</th>
+            <th scope="col" data-actions>Actions</th>
           </tr>
         </thead>
         <tbody data-stock-body></tbody>
@@ -137,5 +140,21 @@
 
     <p class="visually-hidden" id="result-status" role="status" aria-live="polite"></p>
   </main>
+
+  <dialog class="admin-dialog" id="admin-dialog" aria-labelledby="admin-title">
+    <form class="admin-dialog__form" id="admin-form">
+      <h2 id="admin-title">Admin sign in</h2>
+      <p class="admin-dialog__text">Adding, editing and deleting needs the shared passcode.</p>
+      <div class="field">
+        <label for="admin-password">Passcode</label>
+        <input id="admin-password" type="password" autocomplete="current-password" required>
+      </div>
+      <p class="admin-dialog__help" id="admin-help" role="status"></p>
+      <div class="admin-dialog__actions">
+        <button class="add__submit" type="submit">Sign in</button>
+        <button class="textbtn" type="button" data-admin-cancel>Cancel</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

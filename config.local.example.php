@@ -12,3 +12,8 @@ $host = "sql123.infinityfree.com";
 $user = "if0_12345678";
 $pass = "your-database-password";
 $dbname = "if0_12345678_inventory";
+
+// Admin passcode for add/edit/delete. Generate the hash with:
+//   php -r "echo password_hash('your passcode', PASSWORD_DEFAULT), PHP_EOL;"
+// then paste the resulting line here. Leave it empty to keep the register read-only.
+$adminPasswordHash = '';

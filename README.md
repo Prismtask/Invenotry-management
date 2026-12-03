@@ -40,14 +40,36 @@ hosts forbid `CREATE DATABASE`), copy `config.local.example.php` to
 automatically when present. `config.local.php` is git-ignored and excluded from
 deploys, so credentials never reach GitHub.
 
+## Admin passcode
+
+Reading the register is public. Adding, editing and deleting needs an admin
+passcode stored as a hash in `config.local.php`:
+
+```php
+$adminPasswordHash = password_hash('your passcode', PASSWORD_DEFAULT);
+```
+
+Generate the line with:
+
+```
+C:\xampp\php\php.exe -r "echo password_hash('your passcode', PASSWORD_DEFAULT), PHP_EOL;"
+```
+
+Paste the printed line into `config.local.php` on each server (XAMPP and the
+live host). With no hash configured, the API refuses every write and the pages
+stay read-only. Sign in with the **Admin** button; five wrong passcodes lock
+the form for five minutes, and the session lasts until the browser closes or
+you sign out.
+
 ## Deploy to shared hosting
 
 GitHub Pages cannot run PHP or MySQL, so the live site needs a PHP host
 (InfinityFree, AwardSpace, or any shared host with PHP 8.1+ and MySQL).
 
 1. Create the database and a database user in the hosting control panel.
-2. Upload `config.local.php` (copied from `config.local.example.php`) to the web
-   root once, using the host's File Manager or FTP.
+2. Upload `config.local.php` (copied from `config.local.example.php`, database
+   details plus `$adminPasswordHash`) to the web root once, using the host's
+   File Manager or FTP.
 3. In the GitHub repository, add these secrets under **Settings → Secrets and
    variables → Actions**:
    - `FTP_SERVER` — FTP host from the hosting panel
@@ -65,10 +87,12 @@ GitHub Pages cannot run PHP or MySQL, so the live site needs a PHP host
 ## How it works
 
 - `index.php`, `warehouse.php`, `training-room.php` — the pages.
-- `app.js` — the register table, 2D plan, 3D model and the add/edit form.
-- `api/items.php` — JSON API: `GET` lists items, `POST` adds one, `PUT ?id=` updates one, `DELETE ?id=` removes one.
+- `app.js` — the register table, 2D plan, 3D model, add/edit form and admin sign-in.
+- `api/items.php` — JSON API: `GET` lists items (public), `POST` adds one, `PUT ?id=` updates one, `DELETE ?id=` removes one (all writes need an admin session).
+- `api/session.php` — admin sign-in state and passcode check.
 - `install.php` — one-time database seed.
 - `lib/items.php` — validation and SQL helpers.
+- `lib/auth.php`, `lib/http.php` — session auth and JSON request/response helpers.
 
 Items added through any room page are written to MySQL via `api/items.php`, so
 every browser sees the same register. Opened straight from disk (`file://`),

@@ -2,34 +2,21 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../db.php';
+require_once __DIR__ . '/../lib/auth.php';
+require_once __DIR__ . '/../lib/http.php';
 require_once __DIR__ . '/../lib/items.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-function send_json(int $status, $body): never
-{
-    http_response_code($status);
-    echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
-}
-
-/** Read and decode a JSON request body, or null when it is missing, too large or invalid. */
-function read_json_body(): ?array
-{
-    $body = file_get_contents('php://input');
-    if ($body === false || $body === '' || strlen($body) > 100 * 1024) {
-        return null;
-    }
-
-    $raw = json_decode($body, true);
-
-    return is_array($raw) ? $raw : null;
-}
-
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 try {
+    // Reading the register is public; changing it needs the admin session.
+    if ($method !== 'GET' && !is_admin()) {
+        send_json(401, ['error' => 'Admin sign-in required.']);
+    }
+
     $pdo = db();
 
     if ($method === 'GET') {

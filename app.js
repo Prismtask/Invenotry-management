@@ -52,6 +52,8 @@
   var EDITS_KEY = 'dkim-inventory-edits-v1';
   var DELETED_KEY = 'dkim-inventory-deleted-v1';
   var serverItems = null;
+  var admin = false;
+  var adminConfigured = true;
 
   function hasServer() {
     return location.protocol === 'http:' || location.protocol === 'https:';
@@ -61,6 +63,18 @@
     return fetch('api/items.php', { headers: { Accept: 'application/json' } })
       .then(function (res) { return res.ok ? res.json() : null; })
       .catch(function () { return null; });
+  }
+
+  function loadSession() {
+    return fetch('api/session.php', { headers: { Accept: 'application/json' } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .catch(function () { return null; });
+  }
+
+  function authError() {
+    var error = new Error('Admin sign-in required.');
+    error.auth = true;
+    return error;
   }
 
   function readLocalList(key) {
@@ -163,9 +177,11 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(toPayload(item))
       }).then(function (res) {
+        if (res.status === 401) { throw authError(); }
         if (!res.ok) { throw new Error('HTTP ' + res.status); }
         return 'db';
-      }).catch(function () {
+      }).catch(function (error) {
+        if (error && error.auth) { return 'auth'; }
         saveLocal(item);
         return 'local';
       });
@@ -181,9 +197,11 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(toPayload(item))
       }).then(function (res) {
+        if (res.status === 401) { throw authError(); }
         if (!res.ok) { throw new Error('HTTP ' + res.status); }
         return 'db';
-      }).catch(function () {
+      }).catch(function (error) {
+        if (error && error.auth) { return 'auth'; }
         updateLocal(item);
         return 'local';
       });
@@ -197,9 +215,11 @@
       return fetch('api/items.php?id=' + encodeURIComponent(item.id), {
         method: 'DELETE'
       }).then(function (res) {
+        if (res.status === 401) { throw authError(); }
         if (!res.ok) { throw new Error('HTTP ' + res.status); }
         return 'db';
-      }).catch(function () {
+      }).catch(function (error) {
+        if (error && error.auth) { return 'auth'; }
         deleteLocal(item);
         return 'local';
       });
@@ -590,40 +610,47 @@
       });
       locCell.appendChild(btn);
 
-      var actionsCell = cell('', 'stock__actions');
+      if (admin) {
+        var actionsCell = cell('', 'stock__actions');
 
-      var editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'textbtn';
-      editBtn.textContent = 'Edit';
-      editBtn.setAttribute('aria-label', 'Edit ' + item.name);
-      editBtn.addEventListener('click', function () {
-        if (roomEl && roomEl._edit) { roomEl._edit.begin(item); }
-      });
-      actionsCell.appendChild(editBtn);
+        var editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'textbtn';
+        editBtn.textContent = 'Edit';
+        editBtn.setAttribute('aria-label', 'Edit ' + item.name);
+        editBtn.addEventListener('click', function () {
+          if (roomEl && roomEl._edit) { roomEl._edit.begin(item); }
+        });
+        actionsCell.appendChild(editBtn);
 
-      var deleteBtn = document.createElement('button');
-      deleteBtn.type = 'button';
-      deleteBtn.className = 'textbtn stock__delete';
-      deleteBtn.textContent = 'Delete';
-      deleteBtn.setAttribute('aria-label', 'Delete ' + item.name);
-      deleteBtn.addEventListener('click', function () {
-        if (!window.confirm('Delete "' + item.name + '" from the register?')) { return; }
+        var deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'textbtn stock__delete';
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.setAttribute('aria-label', 'Delete ' + item.name);
+        deleteBtn.addEventListener('click', function () {
+          if (!window.confirm('Delete "' + item.name + '" from the register?')) { return; }
 
-        if (roomEl && roomEl._edit && roomEl._edit.id() === item.id) { roomEl._edit.cancel(); }
+          if (roomEl && roomEl._edit && roomEl._edit.id() === item.id) { roomEl._edit.cancel(); }
 
-        var index = ITEMS.indexOf(item);
-        if (index !== -1) { ITEMS.splice(index, 1); }
-        var roomIndex = items.indexOf(item);
-        if (roomIndex !== -1) { items.splice(roomIndex, 1); }
+          var index = ITEMS.indexOf(item);
+          if (index !== -1) { ITEMS.splice(index, 1); }
+          var roomIndex = items.indexOf(item);
+          if (roomIndex !== -1) { items.splice(roomIndex, 1); }
 
-        labelItems(items);
-        deleteStoredItem(item);
-        buildStock(stock, items);
-        if (box) { syncLocators(box, ROOMS[roomEl.dataset.room], items); }
-        if (searchApply) { searchApply(); }
-      });
-      actionsCell.appendChild(deleteBtn);
+          labelItems(items);
+          deleteStoredItem(item).then(function (where) {
+            if (where === 'auth') {
+              window.alert('Your admin session expired. Sign in and delete again.');
+              location.reload();
+            }
+          });
+          buildStock(stock, items);
+          if (box) { syncLocators(box, ROOMS[roomEl.dataset.room], items); }
+          if (searchApply) { searchApply(); }
+        });
+        actionsCell.appendChild(deleteBtn);
+      }
 
       body.appendChild(tr);
     });
@@ -793,6 +820,13 @@
 
       var saved = editing ? updateStoredItem(item) : storeItem(item);
       saved.then(function (where) {
+        if (where === 'auth') {
+          help.textContent = 'Your admin session expired. Sign in and try again.';
+          window.alert('Your admin session expired. Sign in and try again.');
+          location.reload();
+          return;
+        }
+
         if (editing) {
           help.textContent = where === 'db'
             ? 'Item updated in the database.'
@@ -999,6 +1033,18 @@
     ITEMS = applyLocalState(ITEMS);
   }
 
+  // Reads are public; adding, editing and deleting need an admin session. Opened
+  // straight from disk there is no server, so the local register stays editable.
+  if (hasServer()) {
+    var session = await loadSession();
+    if (session) {
+      admin = session.authenticated === true;
+      adminConfigured = session.configured !== false;
+    }
+  } else {
+    admin = true;
+  }
+
   document.querySelectorAll('[data-room]').forEach(function (el) {
     var room = ROOMS[el.dataset.room];
     if (!room) { return; }
@@ -1135,4 +1181,82 @@
 
     searchApply = apply;
   })();
+
+  // Admin button and passcode dialog: reveals or hides every write control.
+  function setupAdmin() {
+    var toggle = document.getElementById('admin-toggle');
+    if (!toggle) { return; }
+
+    document.querySelectorAll('.add').forEach(function (section) { section.hidden = !admin; });
+    document.querySelectorAll('th[data-actions]').forEach(function (th) { th.hidden = !admin; });
+
+    toggle.textContent = admin ? 'Sign out' : 'Admin';
+    toggle.setAttribute('aria-label', admin ? 'Sign out of admin' : 'Admin sign in');
+
+    var dialog = document.getElementById('admin-dialog');
+    var form = document.getElementById('admin-form');
+    var password = document.getElementById('admin-password');
+    var help = document.getElementById('admin-help');
+    if (!dialog || !form || !password) { return; }
+
+    var cancel = dialog.querySelector('[data-admin-cancel]');
+    var submit = form.querySelector('.add__submit');
+
+    if (!adminConfigured) {
+      if (submit) { submit.disabled = true; }
+      if (help) { help.textContent = 'No admin passcode is configured on the server yet.'; }
+    }
+
+    toggle.addEventListener('click', function () {
+      if (admin) {
+        fetch('api/session.php', { method: 'DELETE' })
+          .then(function () { location.reload(); })
+          .catch(function () { location.reload(); });
+        return;
+      }
+
+      if (typeof dialog.showModal === 'function') { dialog.showModal(); }
+      else { dialog.setAttribute('open', ''); }
+      password.focus();
+    });
+
+    if (cancel) {
+      cancel.addEventListener('click', function () {
+        if (typeof dialog.close === 'function') { dialog.close(); }
+        else { dialog.removeAttribute('open'); }
+      });
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var pass = password.value;
+      if (!pass) {
+        if (help) { help.textContent = 'Enter the passcode.'; }
+        return;
+      }
+
+      if (submit) { submit.disabled = true; }
+      if (help) { help.textContent = 'Checking…'; }
+
+      fetch('api/session.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pass })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) {
+          return { ok: res.ok, body: body };
+        });
+      }).then(function (result) {
+        if (result.ok) { location.reload(); return; }
+        if (submit) { submit.disabled = false; }
+        password.select();
+        if (help) { help.textContent = (result.body && result.body.error) || 'Sign-in failed.'; }
+      }).catch(function () {
+        if (submit) { submit.disabled = false; }
+        if (help) { help.textContent = 'Could not reach the server.'; }
+      });
+    });
+  }
+
+  setupAdmin();
 })();
