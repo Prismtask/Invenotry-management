@@ -26,9 +26,33 @@ try {
             send_json(400, ['error' => 'Invalid item id.']);
         }
 
+        $filterId = $itemId !== '' ? $itemId : null;
+
+        // ?page= gives the paged ledger; ?limit= keeps the compact array used by
+        // the dashboard and the per-item history panel.
+        if (isset($_GET['page'])) {
+            $page = filter_var($_GET['page'], FILTER_VALIDATE_INT);
+            $page = $page === false ? 1 : max(1, $page);
+
+            $perPage = filter_var($_GET['per_page'] ?? 20, FILTER_VALIDATE_INT);
+            $perPage = $perPage === false ? 20 : max(1, min(100, $perPage));
+
+            $total = count_movements($pdo, $filterId);
+            $pages = max(1, (int) ceil($total / $perPage));
+            $page = min($page, $pages);
+
+            send_json(200, [
+                'movements' => fetch_movements($pdo, $filterId, $perPage, ($page - 1) * $perPage),
+                'page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'pages' => $pages,
+            ]);
+        }
+
         $limit = filter_var($_GET['limit'] ?? 50, FILTER_VALIDATE_INT);
 
-        send_json(200, fetch_movements($pdo, $itemId !== '' ? $itemId : null, $limit === false ? 50 : $limit));
+        send_json(200, fetch_movements($pdo, $filterId, $limit === false ? 50 : $limit));
     }
 
     if ($method === 'POST') {

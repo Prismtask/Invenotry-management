@@ -90,6 +90,26 @@ same dialog. Deleting removes the row, its attachment and its movement history.
 Changing the quantity through the Edit form is also written to the ledger as
 “Edited in the register”.
 
+### Movement ledger
+
+The home dashboard shows the five most recent movements and a **View all
+movements** link. That link opens `movements.php`, which lists every entry
+twenty at a time with Previous/Next paging. The ledger needs an admin sign-in,
+like the other history views.
+
+### Demo movements
+
+For a local demonstration, `tools/seed-movements.php` inserts paired demo
+movements for the first few items (quantities stay unchanged). It asks for
+confirmation and runs from the command line only:
+
+```
+C:\xampp\php\php.exe tools\seed-movements.php
+```
+
+Type `seed` at the prompt. The tool is excluded from FTP deploys, so it only
+runs where you invoke it — use a test database rather than live data.
+
 ## Attachments
 
 Each item can carry one optional attachment (photo or PDF). The file is optional
@@ -136,6 +156,7 @@ backups and handover.
 
 - `index.php` — home page with the register dashboard (totals, status breakdown, room totals and recent movements for admins).
 - `warehouse.php`, `training-room.php` — the room pages.
+- `movements.php` — the full movement ledger, 20 entries per page (admin session required).
 - `app.js` — the register table, 2D plan, 3D model, add/edit form and admin sign-in.
 - `api/items.php` — JSON API: `GET` lists items (public), `POST` adds one, `PUT ?id=` updates one, `DELETE ?id=` removes one (all writes need an admin session).
 - `api/movements.php` — stock movement history and quantity/status changes (admin session required).

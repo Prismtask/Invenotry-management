@@ -89,6 +89,9 @@
           <div class="dash-activity" data-dash-activity>
             <p class="dash__note">Loading movements…</p>
           </div>
+          <div class="dash__foot">
+            <a class="textbtn" href="movements.php">View all movements</a>
+          </div>
         </article>
       </div>
     </section>

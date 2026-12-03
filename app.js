@@ -1425,7 +1425,7 @@
 
     note('Loading movements…');
 
-    fetch('api/movements.php?limit=6', { headers: { Accept: 'application/json' } })
+    fetch('api/movements.php?limit=5', { headers: { Accept: 'application/json' } })
       .then(function (res) { return res.ok ? res.json() : []; })
       .then(function (list) {
         box.textContent = '';
@@ -1482,6 +1482,165 @@
         box.textContent = '';
         note('Could not load movements.');
       });
+  }
+
+  // Full movement ledger page: twenty rows per page with Prev/Next paging.
+  function setupLedgerPage() {
+    var body = document.querySelector('[data-ledger-body]');
+    if (!body) { return; }
+
+    var note = document.querySelector('[data-ledger-note]');
+    var scroll = document.querySelector('[data-ledger-scroll]');
+    var totalEl = document.querySelector('[data-ledger-total]');
+    var pager = document.querySelector('[data-ledger-pager]');
+    var pageEl = document.querySelector('[data-ledger-page]');
+    var prev = document.querySelector('[data-ledger-prev]');
+    var next = document.querySelector('[data-ledger-next]');
+    var currentPage = 1;
+    var totalPages = 1;
+
+    function showNote(text) {
+      note.textContent = text;
+      note.hidden = false;
+      if (scroll) { scroll.hidden = true; }
+      if (pager) { pager.hidden = true; }
+    }
+
+    function renderRows(list) {
+      body.textContent = '';
+
+      list.forEach(function (movement) {
+        var tr = document.createElement('tr');
+
+        var whenCell = document.createElement('td');
+        whenCell.className = 'ledger__when';
+        var when = new Date(String(movement.created_at || '').replace(' ', 'T'));
+        whenCell.textContent = isNaN(when.getTime()) ? '' : when.toLocaleString();
+        tr.appendChild(whenCell);
+
+        var itemCell = document.createElement('td');
+        var item = ITEMS.filter(function (entry) { return entry.id === movement.item_id; })[0];
+        if (item) {
+          var link = document.createElement('a');
+          link.href = item.room === 'training' ? 'training-room.php' : 'warehouse.php';
+          link.textContent = item.name;
+          itemCell.appendChild(link);
+        } else {
+          itemCell.textContent = movement.item_id;
+        }
+        tr.appendChild(itemCell);
+
+        var deltaCell = document.createElement('td');
+        deltaCell.className = 'num ledger__delta ' + (movement.delta >= 0 ? 'ledger__delta--in' : 'ledger__delta--out');
+        deltaCell.textContent = (movement.delta > 0 ? '+' : '') + movement.delta;
+        tr.appendChild(deltaCell);
+
+        var whereCell = document.createElement('td');
+        if (movement.room) {
+          whereCell.textContent = roomLabel(movement.room) + (movement.location ? ' · ' + movement.location : '');
+        } else {
+          whereCell.textContent = '—';
+        }
+        tr.appendChild(whereCell);
+
+        var statusCell = document.createElement('td');
+        var badge = document.createElement('span');
+        badge.className = 'stock__status stock__status--' + (STATUS_LABELS[movement.status] ? movement.status : 'in_stock');
+        badge.textContent = statusLabel(movement.status);
+        statusCell.appendChild(badge);
+        tr.appendChild(statusCell);
+
+        var whoCell = document.createElement('td');
+        whoCell.textContent = movement.authorizer;
+        tr.appendChild(whoCell);
+
+        var noteCell = document.createElement('td');
+        noteCell.className = 'ledger__note-cell';
+        noteCell.textContent = movement.note || '—';
+        tr.appendChild(noteCell);
+
+        body.appendChild(tr);
+      });
+    }
+
+    function loadPage(page) {
+      if (!hasServer()) {
+        showNote('Movement history needs the shared server.');
+        return;
+      }
+
+      if (!admin) {
+        note.textContent = '';
+        note.appendChild(document.createTextNode('Sign in as Admin to view the movement ledger. '));
+        var signIn = document.createElement('button');
+        signIn.type = 'button';
+        signIn.className = 'textbtn';
+        signIn.textContent = 'Sign in';
+        signIn.addEventListener('click', function () {
+          var toggle = document.getElementById('admin-toggle');
+          if (toggle) { toggle.click(); }
+        });
+        note.appendChild(signIn);
+        note.hidden = false;
+        if (scroll) { scroll.hidden = true; }
+        if (pager) { pager.hidden = true; }
+        return;
+      }
+
+      showNote('Loading movements…');
+
+      fetch('api/movements.php?page=' + page + '&per_page=20', { headers: { Accept: 'application/json' } })
+        .then(function (res) {
+          if (res.status === 401) { return 'auth'; }
+          return res.ok ? res.json() : null;
+        })
+        .then(function (data) {
+          if (data === 'auth') {
+            showNote('Sign in as Admin to view the movement ledger.');
+            return;
+          }
+          if (!data || !Array.isArray(data.movements)) {
+            showNote('Could not load movements.');
+            return;
+          }
+
+          currentPage = data.page;
+          totalPages = data.pages;
+
+          if (totalEl) {
+            totalEl.textContent = data.total + (data.total === 1 ? ' movement' : ' movements');
+          }
+
+          if (!data.movements.length) {
+            showNote('No movements recorded yet.');
+            return;
+          }
+
+          renderRows(data.movements);
+          note.hidden = true;
+          scroll.hidden = false;
+          pager.hidden = false;
+          pageEl.textContent = 'Page ' + data.page + ' of ' + data.pages;
+          prev.disabled = data.page <= 1;
+          next.disabled = data.page >= data.pages;
+
+          var url = new URL(location.href);
+          url.searchParams.set('page', String(data.page));
+          history.replaceState(null, '', url.toString());
+        })
+        .catch(function () { showNote('Could not load movements.'); });
+    }
+
+    prev.addEventListener('click', function () {
+      if (currentPage > 1) { loadPage(currentPage - 1); }
+    });
+
+    next.addEventListener('click', function () {
+      if (currentPage < totalPages) { loadPage(currentPage + 1); }
+    });
+
+    var initial = parseInt(new URLSearchParams(location.search).get('page'), 10);
+    loadPage(initial >= 1 ? initial : 1);
   }
 
   // Stock movements: change quantity, set status and review recent history.
@@ -1914,6 +2073,7 @@
 
   renderDashboard();
   loadDashboardActivity();
+  setupLedgerPage();
   movementDialog = setupMovementDialog();
   setupAdmin();
 })();

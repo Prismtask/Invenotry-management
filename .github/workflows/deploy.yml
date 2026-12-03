@@ -37,3 +37,4 @@ jobs:
             **/schema.sql
             **/config.local.php
             **/uploads/**
+            **/tools/**

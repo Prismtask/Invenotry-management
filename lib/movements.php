@@ -8,15 +8,20 @@ require_once __DIR__ . '/items.php';
 const ITEM_STATUSES = ['in_stock', 'in_use', 'to_label'];
 
 /** Read recent movements, newest first, optionally for one item. */
-function fetch_movements(PDO $pdo, ?string $itemId = null, int $limit = 50): array
+function fetch_movements(PDO $pdo, ?string $itemId = null, int $limit = 50, int $offset = 0): array
 {
     $limit = max(1, min(200, $limit));
+    $offset = max(0, $offset);
 
     if ($itemId !== null) {
-        $stmt = $pdo->prepare('SELECT * FROM movements WHERE item_id = ? ORDER BY seq DESC LIMIT ' . $limit);
+        $stmt = $pdo->prepare(
+            'SELECT * FROM movements WHERE item_id = ? ORDER BY seq DESC LIMIT ' . $limit . ' OFFSET ' . $offset
+        );
         $stmt->execute([$itemId]);
     } else {
-        $stmt = $pdo->query('SELECT * FROM movements ORDER BY seq DESC LIMIT ' . $limit);
+        $stmt = $pdo->query(
+            'SELECT * FROM movements ORDER BY seq DESC LIMIT ' . $limit . ' OFFSET ' . $offset
+        );
     }
 
     $movements = [];
@@ -35,6 +40,18 @@ function fetch_movements(PDO $pdo, ?string $itemId = null, int $limit = 50): arr
     }
 
     return $movements;
+}
+
+/** Total number of movements, optionally for one item. */
+function count_movements(PDO $pdo, ?string $itemId = null): int
+{
+    if ($itemId !== null) {
+        $stmt = $pdo->prepare('SELECT COUNT(*) FROM movements WHERE item_id = ?');
+        $stmt->execute([$itemId]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    return (int) $pdo->query('SELECT COUNT(*) FROM movements')->fetchColumn();
 }
 
 /**
