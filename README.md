@@ -155,12 +155,13 @@ backups and handover.
 
 ## How it works
 
-- `index.php` — home page with the register dashboard (totals, status breakdown, room totals and recent movements for admins).
+- `index.php` — home page with the register dashboard (totals, status breakdown, room totals and recent movements).
 - `warehouse.php`, `training-room.php` — the room pages.
 - `movements.php` — the full movement ledger, 20 entries per page (admin session required).
+- `partials/header.php` — the shared document head and top bar every page includes.
 - `app.js` — the register table, 2D plan, 3D model, add/edit form and admin sign-in.
 - `api/items.php` — JSON API: `GET` lists items (public), `POST` adds one, `PUT ?id=` updates one, `DELETE ?id=` removes one (all writes need an admin session).
-- `api/movements.php` — stock movement history and quantity/status changes (admin session required).
+- `api/movements.php` — stock movement history (the recent list is public; the ledger and per-item history need an admin session).
 - `api/transfer.php` — move stock to the other room (admin session required).
 - `api/attachment.php` — optional item attachment upload (admin session required).
 - `api/session.php` — admin sign-in state and passcode check.

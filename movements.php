@@ -1,27 +1,8 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stock movements, DKIM House Inventory</title>
-  <meta name="description" content="The full DKIM House stock movement ledger, twenty entries per page.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=<?= (int) filemtime(__DIR__ . '/styles.css') ?>">
-  <script src="app.js?v=<?= (int) filemtime(__DIR__ . '/app.js') ?>" defer></script>
-</head>
-<body>
-  <header class="topbar">
-    <div class="container topbar__inner">
-      <a class="brand" href="./" aria-label="DKIM House Inventory home">
-        <img src="dki_logo.png" width="46" height="40" alt="">
-      </a>
-      <div class="topbar__side">
-        <button class="adminbtn" id="admin-toggle" type="button">Admin</button>
-      </div>
-    </div>
-  </header>
+<?php
+$pageTitle = 'Stock movements, DKIM House Inventory';
+$pageDescription = 'The full DKIM House stock movement ledger, twenty entries per page.';
+require __DIR__ . '/partials/header.php';
+?>
 
   <main class="container" id="main">
     <div class="page-head">
