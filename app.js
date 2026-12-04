@@ -170,6 +170,7 @@
       id: item.id,
       room: item.room,
       name: item.name,
+      serial: item.serial || null,
       qty: item.qty,
       authorizer: item.authorizer,
       project: item.project,
@@ -650,7 +651,14 @@
         return td;
       }
 
-      cell(item.name);
+      var nameCell = cell('');
+      nameCell.appendChild(document.createTextNode(item.name));
+      if (item.serial) {
+        var serialLine = document.createElement('span');
+        serialLine.className = 'stock__serial';
+        serialLine.textContent = 'SN ' + item.serial;
+        nameCell.appendChild(serialLine);
+      }
       cell(String(item.qty), 'num');
 
       var statusCell = cell('', 'stock__statuscell');
@@ -751,6 +759,7 @@
     var details = form.closest('details');
     var nameInput = form.querySelector('#add-name');
     var qtyInput = form.querySelector('#add-qty');
+    var serialInput = form.querySelector('#add-serial');
     var authorizerInput = form.querySelector('#add-authorizer');
     var locationSelect = form.querySelector('#add-location');
     var projectBox = form.querySelector('#add-is-project');
@@ -831,6 +840,7 @@
 
       nameInput.value = item.name;
       qtyInput.value = String(item.qty);
+      if (serialInput) { serialInput.value = item.serial || ''; }
       authorizerInput.value = item.authorizer;
       projectBox.checked = Boolean(item.project);
       projectNoInput.value = item.project || '';
@@ -883,12 +893,18 @@
 
       var name = nameInput.value.trim();
       var qty = parseInt(qtyInput.value, 10);
+      var serial = serialInput ? serialInput.value.trim() : '';
       var authorizer = authorizerInput.value.trim();
       var isProject = projectBox.checked;
       var projectNo = projectNoInput.value.trim();
 
       if (!name) { help.textContent = 'Write the item name.'; nameInput.focus(); return; }
       if (!(qty >= 1)) { help.textContent = 'Quantity has to be 1 or more.'; qtyInput.focus(); return; }
+      if (serial && qty !== 1) {
+        help.textContent = 'A serial number belongs to one unit, so quantity has to be 1.';
+        qtyInput.focus();
+        return;
+      }
       if (!authorizer) { help.textContent = 'Write who authorised this item.'; authorizerInput.focus(); return; }
       if (isProject && !projectNo) { help.textContent = 'Project stock needs its project number.'; projectNoInput.focus(); return; }
 
@@ -940,6 +956,7 @@
       function saveItem(finalAttachment) {
         var item = editing || { id: 'u' + Date.now().toString(36), room: el.dataset.room };
         item.name = name;
+        item.serial = serial || null;
         item.qty = qty;
         item.authorizer = authorizer;
         item.project = isProject ? projectNo : null;
@@ -1445,7 +1462,7 @@
             var link = document.createElement('a');
             link.className = 'dash-movement__name';
             link.href = item.room === 'training' ? pageUrl('training-room') : pageUrl('warehouse');
-            link.textContent = item.name;
+            link.textContent = item.name + (item.serial ? ' · ' + item.serial : '');
             body.appendChild(link);
           } else {
             var name = document.createElement('span');
@@ -1521,6 +1538,12 @@
           link.href = item.room === 'training' ? pageUrl('training-room') : pageUrl('warehouse');
           link.textContent = item.name;
           itemCell.appendChild(link);
+          if (item.serial) {
+            var serialNote = document.createElement('span');
+            serialNote.className = 'ledger__serial';
+            serialNote.textContent = ' · ' + item.serial;
+            itemCell.appendChild(serialNote);
+          }
         } else {
           itemCell.textContent = movement.item_id;
         }
@@ -1684,7 +1707,7 @@
       '  <div class="field field--wide"><label for="move-note">Note</label>',
       '    <input id="move-note" type="text" maxlength="255" autocomplete="off" data-move-note>',
       '  </div>',
-      '  <p class="move-dialog__hint">Use “To label” when a used item stays on the register for a physical tag. “Move to other room” transfers stock as a new line there. Delete removes the item instead.</p>',
+      '  <p class="move-dialog__hint">Use “To label” when a used item stays on the register for a physical tag. “Move to other room” moves stock there; a serialized row moves as one unit. Delete removes the item instead.</p>',
       '  <p class="admin-dialog__help" role="status" data-move-help></p>',
       '  <div class="admin-dialog__actions">',
       '    <button class="add__submit" type="submit">Save movement</button>',
@@ -1719,6 +1742,10 @@
       if (typeof dialog.close === 'function') { dialog.close(); }
       else { dialog.removeAttribute('open'); }
       context = null;
+    }
+
+    function currentText(item) {
+      return item.name + (item.serial ? ' · SN ' + item.serial : '') + ' · ' + item.qty + ' on register · ' + statusLabel(item.status);
     }
 
     function renderHistory(list) {
@@ -1780,7 +1807,7 @@
 
     function open(item, roomItems, el) {
       context = { item: item, roomItems: roomItems, el: el };
-      current.textContent = item.name + ' · ' + item.qty + ' on register · ' + statusLabel(item.status);
+      current.textContent = currentText(item);
       direction.value = 'out';
       qtyInput.value = '1';
       qtyInput.disabled = false;
@@ -1845,14 +1872,15 @@
     function syncDirection() {
       var isTransfer = direction.value === 'transfer';
       var statusOnly = direction.value === 'status';
+      var oneUnit = isTransfer && context && context.item.serial;
 
-      qtyInput.disabled = statusOnly;
+      qtyInput.disabled = statusOnly || Boolean(oneUnit);
       statusWrap.hidden = isTransfer;
       roomWrap.hidden = !isTransfer;
       destWrap.hidden = !isTransfer;
       if (submit) { submit.textContent = isTransfer ? 'Move stock' : 'Save movement'; }
       if (isTransfer) { populateRooms(); }
-      if (statusOnly) { qtyInput.value = '1'; }
+      if (statusOnly || oneUnit) { qtyInput.value = '1'; }
     }
 
     direction.addEventListener('change', syncDirection);
@@ -1960,6 +1988,25 @@
         }
 
         if (isTransfer) {
+          if (result.body.moved) {
+            var movedItem = result.body.item;
+            context.item.room = movedItem.room;
+            context.item.zone = movedItem.zone;
+            var roomIndex = context.roomItems.indexOf(context.item);
+            if (roomIndex !== -1) { context.roomItems.splice(roomIndex, 1); }
+            labelItems(context.roomItems);
+
+            var stockAfterMove = context.el.querySelector('.stock');
+            if (stockAfterMove) { buildStock(stockAfterMove, context.roomItems); }
+            var roomBox = context.el.querySelector('.viewer__box');
+            if (roomBox) { syncLocators(roomBox, ROOMS[context.el.dataset.room], context.roomItems); }
+            renderDashboard();
+            if (searchApply) { searchApply(); }
+
+            close();
+            return;
+          }
+
           context.item.qty = result.body.source.qty;
           ITEMS.push(result.body.destination);
 
@@ -1968,7 +2015,7 @@
           renderDashboard();
           if (searchApply) { searchApply(); }
 
-          current.textContent = context.item.name + ' · ' + context.item.qty + ' on register · ' + statusLabel(context.item.status);
+          current.textContent = currentText(context.item);
           help.textContent = 'Moved ' + qty + ' to ' + roomLabel(otherRoom) + ' · ' + itemLocationLabel(result.body.destination) + '.';
           qtyInput.value = '1';
           noteInput.value = '';

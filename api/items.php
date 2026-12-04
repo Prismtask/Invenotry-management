@@ -35,14 +35,17 @@ try {
 
         $item = clean_item($raw);
         if ($item === null) {
-            send_json(400, ['error' => 'Item needs a name, a quantity of 1 or more, an authorizer, a valid zone and a valid attachment.']);
+            send_json(400, ['error' => 'Item needs a name, a quantity of 1 or more, an authorizer, a valid zone and a valid attachment. A serial number can only be used with quantity 1.']);
         }
 
         try {
             insert_item($pdo, $item);
         } catch (PDOException $e) {
             if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
-                send_json(409, ['error' => 'An item with this id already exists.']);
+                $detail = (string) ($e->errorInfo[2] ?? '');
+                send_json(409, ['error' => stripos($detail, 'serial') !== false
+                    ? 'That serial number is already on the register.'
+                    : 'An item with this id already exists.']);
             }
             throw $e;
         }
@@ -84,12 +87,23 @@ try {
         $raw['id'] = $id; // the item named in the URL is always the one updated
         $item = clean_item($raw);
         if ($item === null) {
-            send_json(400, ['error' => 'Item needs a name, a quantity of 1 or more, an authorizer, a valid zone and a valid attachment.']);
+            send_json(400, ['error' => 'Item needs a name, a quantity of 1 or more, an authorizer, a valid zone and a valid attachment. A serial number can only be used with quantity 1.']);
         }
 
         $oldAttachment = fetch_attachment_path($pdo, $id);
         $oldState = fetch_item_qty_status($pdo, $id);
-        if (!update_item($pdo, $item)) {
+        try {
+            $updated = update_item($pdo, $item);
+        } catch (PDOException $e) {
+            if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
+                $detail = (string) ($e->errorInfo[2] ?? '');
+                send_json(409, ['error' => stripos($detail, 'serial') !== false
+                    ? 'That serial number is already on the register.'
+                    : 'An item with this id already exists.']);
+            }
+            throw $e;
+        }
+        if (!$updated) {
             send_json(404, ['error' => 'Item not found.']);
         }
 

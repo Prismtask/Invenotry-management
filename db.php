@@ -68,6 +68,7 @@ function db(): PDO
             id VARCHAR(32) NOT NULL,
             room VARCHAR(20) NOT NULL DEFAULT \'\',
             name VARCHAR(120) NOT NULL,
+            serial VARCHAR(64) NULL,
             qty INT UNSIGNED NOT NULL,
             status ENUM(\'in_stock\', \'in_use\', \'to_label\') NOT NULL DEFAULT \'in_stock\',
             authorizer VARCHAR(80) NOT NULL,
@@ -82,7 +83,8 @@ function db(): PDO
             attachment_type VARCHAR(80) NULL,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (seq),
-            UNIQUE KEY uq_items_id (id)
+            UNIQUE KEY uq_items_id (id),
+            UNIQUE KEY uq_items_serial (serial)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
 
@@ -104,6 +106,17 @@ function db(): PDO
             "ALTER TABLE items
                 ADD COLUMN status ENUM('in_stock', 'in_use', 'to_label') NOT NULL DEFAULT 'in_stock' AFTER qty"
         );
+    }
+
+    // Serial numbers are per physical unit: unique when present, NULL for bulk
+    // rows. MariaDB/MySQL let any number of rows share the NULL value.
+    $serialColumn = $pdo->query("SHOW COLUMNS FROM items LIKE 'serial'")->fetch();
+    if ($serialColumn === false) {
+        $pdo->exec('ALTER TABLE items ADD COLUMN serial VARCHAR(64) NULL AFTER name');
+    }
+    $serialIndex = $pdo->query("SHOW INDEX FROM items WHERE Key_name = 'uq_items_serial'")->fetch();
+    if ($serialIndex === false) {
+        $pdo->exec('ALTER TABLE items ADD UNIQUE KEY uq_items_serial (serial)');
     }
 
     $pdo->exec(

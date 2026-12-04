@@ -90,6 +90,17 @@ same dialog. Deleting removes the row, its attachment and its movement history.
 Changing the quantity through the Edit form is also written to the ledger as
 “Edited in the register”.
 
+### Serial numbers
+
+Each row can carry one optional serial number. A serial belongs to one physical
+unit, so a serialized row always holds quantity 1; bulk stock stays on quantity
+rows without a serial. The serial is unique across the register and is shown
+under the item name, searchable, and included in the movement history.
+
+Transfers move a serialized row to the other room instead of creating a new
+line, so its serial and its history stay together. Stock movements on a
+serialized row only allow quantity 0 or 1.
+
 ### Movement ledger
 
 The home dashboard shows the five most recent movements to everyone, while

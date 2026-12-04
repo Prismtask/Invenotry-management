@@ -18,7 +18,23 @@ function clean_item(array $raw): ?array
     $project = $projectValue === null || $projectValue === '' ? null : trim((string) $projectValue);
     $zone = $raw['zone'] ?? null;
 
+    $serialValue = $raw['serial'] ?? null;
+    $serial = null;
+    if ($serialValue !== null) {
+        $serial = trim((string) $serialValue);
+        if ($serial === '') {
+            $serial = null;
+        } elseif (strlen($serial) > 64) {
+            return null;
+        }
+    }
+
     if ($name === '' || $authorizer === '' || $qty === false || !is_array($zone)) {
+        return null;
+    }
+
+    // A serial belongs to one physical unit, so serialized rows hold exactly 1.
+    if ($serial !== null && (int) $qty !== 1) {
         return null;
     }
 
@@ -37,6 +53,7 @@ function clean_item(array $raw): ?array
         'id' => $id,
         'room' => substr(trim((string) ($raw['room'] ?? '')), 0, 20),
         'name' => $name,
+        'serial' => $serial,
         'qty' => (int) $qty,
         'authorizer' => $authorizer,
         'project' => $project,
@@ -108,6 +125,7 @@ function fetch_items(PDO $pdo, ?string $room = null): array
             'id' => $row['id'],
             'room' => $row['room'],
             'name' => $row['name'],
+            'serial' => $row['serial'] ?? null,
             'qty' => (int) $row['qty'],
             'status' => $row['status'] ?? 'in_stock',
             'authorizer' => $row['authorizer'],
@@ -129,10 +147,10 @@ function insert_item(PDO $pdo, array $item): void
 {
     $stmt = $pdo->prepare(
         'INSERT INTO items
-            (id, room, name, qty, authorizer, project, zone_type, zone_level, zone_bay, zone_x, zone_z,
+            (id, room, name, serial, qty, authorizer, project, zone_type, zone_level, zone_bay, zone_x, zone_z,
              attachment_path, attachment_name, attachment_type)
          VALUES
-            (:id, :room, :name, :qty, :authorizer, :project, :zone_type, :zone_level, :zone_bay, :zone_x, :zone_z,
+            (:id, :room, :name, :serial, :qty, :authorizer, :project, :zone_type, :zone_level, :zone_bay, :zone_x, :zone_z,
              :attachment_path, :attachment_name, :attachment_type)'
     );
 
@@ -140,6 +158,7 @@ function insert_item(PDO $pdo, array $item): void
         ':id' => $item['id'],
         ':room' => $item['room'],
         ':name' => $item['name'],
+        ':serial' => $item['serial'] ?? null,
         ':qty' => $item['qty'],
         ':authorizer' => $item['authorizer'],
         ':project' => $item['project'],
@@ -260,6 +279,7 @@ function update_item(PDO $pdo, array $item): bool
     $hasAttachment = array_key_exists('attachment', $item);
     $sql = 'UPDATE items SET
             name = :name,
+            serial = :serial,
             qty = :qty,
             authorizer = :authorizer,
             project = :project,
@@ -280,6 +300,7 @@ function update_item(PDO $pdo, array $item): bool
     $params = [
         ':id' => $item['id'],
         ':name' => $item['name'],
+        ':serial' => $item['serial'] ?? null,
         ':qty' => $item['qty'],
         ':authorizer' => $item['authorizer'],
         ':project' => $item['project'],

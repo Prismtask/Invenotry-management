@@ -64,6 +64,11 @@ require __DIR__ . '/partials/header.php';
               <input id="add-qty" type="number" inputmode="numeric" min="1" step="1" required>
             </div>
             <div class="field">
+              <label for="add-serial">Serial number (optional)</label>
+              <input id="add-serial" type="text" autocomplete="off" maxlength="64">
+              <p class="field__hint">A serialized row is one unit, so quantity is 1.</p>
+            </div>
+            <div class="field">
               <label for="add-authorizer">Authorizer</label>
               <input id="add-authorizer" type="text" autocomplete="name" required>
             </div>

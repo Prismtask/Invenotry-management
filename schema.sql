@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS items (
   id VARCHAR(32) NOT NULL,
   room VARCHAR(20) NOT NULL DEFAULT '',
   name VARCHAR(120) NOT NULL,
+  serial VARCHAR(64) NULL,
   qty INT UNSIGNED NOT NULL,
   status ENUM('in_stock', 'in_use', 'to_label') NOT NULL DEFAULT 'in_stock',
   authorizer VARCHAR(80) NOT NULL,
@@ -26,7 +27,8 @@ CREATE TABLE IF NOT EXISTS items (
   attachment_type VARCHAR(80) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (seq),
-  UNIQUE KEY uq_items_id (id)
+  UNIQUE KEY uq_items_id (id),
+  UNIQUE KEY uq_items_serial (serial)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS movements (

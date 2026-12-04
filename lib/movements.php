@@ -65,7 +65,7 @@ function record_movement(PDO $pdo, string $itemId, int $delta, ?string $status, 
 
     try {
         $stmt = $pdo->prepare(
-            'SELECT qty, status, room, zone_type, zone_level, zone_bay, zone_x, zone_z
+            'SELECT qty, status, room, serial, zone_type, zone_level, zone_bay, zone_x, zone_z
              FROM items WHERE id = ? FOR UPDATE'
         );
         $stmt->execute([$itemId]);
@@ -79,6 +79,10 @@ function record_movement(PDO $pdo, string $itemId, int $delta, ?string $status, 
         if ($nextQty < 0) {
             $pdo->rollBack();
             throw new DomainException('Only ' . (int) $row['qty'] . ' in stock.');
+        }
+        if (!empty($row['serial']) && $nextQty > 1) {
+            $pdo->rollBack();
+            throw new DomainException('Serialized items are one unit per row.');
         }
 
         $nextStatus = $status ?? $row['status'];
@@ -193,6 +197,76 @@ function transfer_stock(PDO $pdo, string $itemId, int $qty, string $toRoom, arra
         }
 
         $movementAuthorizer = $authorizer !== '' ? $authorizer : (string) $source['authorizer'];
+        $sourceRoom = (string) $source['room'];
+        $sourceLocation = row_location_label($source);
+        $destLocation = zone_location_label(
+            $type,
+            $toZone['level'] ?? null,
+            $toZone['bay'] ?? null,
+            $toZone['x'] ?? null,
+            $toZone['z'] ?? null
+        );
+        $suffix = $note !== '' ? ' · ' . $note : '';
+
+        // A serialized row is one physical unit: move the row itself so the
+        // serial number stays unique and its history stays with it.
+        if (!empty($source['serial'])) {
+            if ($qty !== 1) {
+                throw new InvalidArgumentException('Serialized items move as one unit.');
+            }
+
+            $update = $pdo->prepare(
+                'UPDATE items SET room = ?, zone_type = ?, zone_level = ?, zone_bay = ?, zone_x = ?, zone_z = ?
+                 WHERE id = ?'
+            );
+            $update->execute([
+                $toRoom,
+                $type,
+                $toZone['level'] ?? null,
+                $toZone['bay'] ?? null,
+                $toZone['x'] ?? null,
+                $toZone['z'] ?? null,
+                $itemId,
+            ]);
+
+            $outMovement = log_movement(
+                $pdo,
+                $itemId,
+                -1,
+                (string) $source['status'],
+                $sourceRoom,
+                $sourceLocation,
+                'Moved to ' . room_label($toRoom) . ' · ' . $destLocation . $suffix,
+                $movementAuthorizer
+            );
+
+            $inMovement = log_movement(
+                $pdo,
+                $itemId,
+                1,
+                (string) $source['status'],
+                $toRoom,
+                $destLocation,
+                'Received from ' . room_label($sourceRoom) . ' · ' . $sourceLocation . $suffix,
+                $movementAuthorizer
+            );
+
+            $pdo->commit();
+
+            return [
+                'moved' => true,
+                'item' => [
+                    'id' => $itemId,
+                    'room' => $toRoom,
+                    'qty' => (int) $source['qty'],
+                    'status' => (string) $source['status'],
+                    'serial' => (string) $source['serial'],
+                    'zone' => $toZone,
+                ],
+                'movements' => [$outMovement, $inMovement],
+            ];
+        }
+
         $destination = clean_item([
             'room' => $toRoom,
             'name' => $source['name'],
@@ -208,11 +282,6 @@ function transfer_stock(PDO $pdo, string $itemId, int $qty, string $toRoom, arra
         $sourceQty = (int) $source['qty'] - $qty;
         $update = $pdo->prepare('UPDATE items SET qty = ? WHERE id = ?');
         $update->execute([$sourceQty, $itemId]);
-
-        $sourceRoom = (string) $source['room'];
-        $sourceLocation = row_location_label($source);
-        $destLocation = item_location_label($destination);
-        $suffix = $note !== '' ? ' · ' . $note : '';
 
         $outMovement = log_movement(
             $pdo,
